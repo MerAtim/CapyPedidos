@@ -25,4 +25,9 @@ class ReservaRepositorioMongo implements ReservaRepositorio {
     public void guardar(Reserva reserva) {
         mongo.insert(ReservaDocumento.desde(reserva));
     }
+
+    @Override
+    public void actualizar(Reserva reserva) {
+        mongo.save(ReservaDocumento.desde(reserva));
+    }
 }

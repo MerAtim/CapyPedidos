@@ -2,6 +2,7 @@ package com.meratim.capypedidos.catalogo.infraestructura.mensajeria;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static org.hamcrest.Matchers.is;
 
 import com.jayway.jsonpath.JsonPath;
 import com.meratim.capypedidos.catalogo.TestcontainersConfiguration;
@@ -85,6 +86,21 @@ class ReservaPorEventosTest {
         esperarRespuesta(pedido);
 
         assertThat(stock(cafe)).isEqualTo(5);
+    }
+
+    @Test
+    void alCancelarseElPedidoDevuelveElStock() throws Exception {
+        var mate = productos.guardar(Producto.nuevo("Mate", null, new BigDecimal("15000.00"), 4));
+        var pedido = UUID.randomUUID().toString();
+        publicarPedidoCreado(pedido, mate.id(), 3);
+        esperarRespuesta(pedido);
+
+        var cancelacion = new ProducerRecord<>(topicoDePedidos, pedido, """
+                {"pedidoId": "%s", "ocurridoEn": "2026-12-12T15:05:00Z"}""".formatted(pedido));
+        cancelacion.headers().add("tipo", "PedidoCancelado".getBytes(StandardCharsets.UTF_8));
+        kafka.send(cancelacion).get();
+
+        await().atMost(Duration.ofSeconds(20)).until(() -> stock(mate), is(4));
     }
 
     private void publicarPedidoCreado(String pedidoId, String productoId, int cantidad) throws Exception {

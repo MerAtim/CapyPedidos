@@ -9,4 +9,6 @@ public interface ReservaRepositorio {
     Optional<Reserva> buscar(UUID pedidoId);
 
     void guardar(Reserva reserva);
+
+    void actualizar(Reserva reserva);
 }

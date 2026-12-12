@@ -13,7 +13,7 @@ import java.util.UUID;
  */
 public record Reserva(UUID pedidoId, List<Linea> lineas, Estado estado, String motivo, Instant creadaEn) {
 
-    public enum Estado { RESERVADA, RECHAZADA }
+    public enum Estado { RESERVADA, RECHAZADA, DEVUELTA }
 
     public record Linea(String productoId, int cantidad) {
 
@@ -38,6 +38,19 @@ public record Reserva(UUID pedidoId, List<Linea> lineas, Estado estado, String m
         if (estado == Estado.RECHAZADA && (motivo == null || motivo.isBlank())) {
             throw new IllegalArgumentException("Un rechazo tiene que explicar el motivo");
         }
+    }
+
+    /** Solo hay algo que devolver si el stock se llegó a reservar. */
+    public boolean tieneStockApartado() {
+        return estado == Estado.RESERVADA;
+    }
+
+    /** El pedido se canceló y el stock volvió al catálogo. */
+    public Reserva devuelta() {
+        if (!tieneStockApartado()) {
+            throw new IllegalStateException("La reserva del pedido " + pedidoId + " está " + estado);
+        }
+        return new Reserva(pedidoId, lineas, Estado.DEVUELTA, null, creadaEn);
     }
 
     public static Reserva reservada(UUID pedidoId, List<Linea> lineas, Instant cuando) {

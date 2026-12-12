@@ -23,4 +23,7 @@ public interface ProductoRepositorio {
      * @return {@code false} si no había stock suficiente o el producto no existe
      */
     boolean descontarStock(String id, int cantidad);
+
+    /** @return {@code false} si el producto ya no existe */
+    boolean devolverStock(String id, int cantidad);
 }

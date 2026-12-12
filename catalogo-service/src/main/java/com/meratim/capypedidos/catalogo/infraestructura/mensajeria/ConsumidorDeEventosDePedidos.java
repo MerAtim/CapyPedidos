@@ -35,6 +35,8 @@ class ConsumidorDeEventosDePedidos {
                 reservas.reservar(evento.pedidoId(), evento.items().stream()
                         .map(i -> new Reserva.Linea(i.productoId(), i.cantidad())).toList());
             }
+            case "PedidoCancelado" ->
+                reservas.devolver(json.readValue(registro.value(), PedidoCanceladoMensaje.class).pedidoId());
             // El tópico trae más eventos de pedidos; el catálogo solo reacciona a los que le importan.
             default -> log.debug("Se ignora el evento {} del pedido {}", nombre, registro.key());
         }

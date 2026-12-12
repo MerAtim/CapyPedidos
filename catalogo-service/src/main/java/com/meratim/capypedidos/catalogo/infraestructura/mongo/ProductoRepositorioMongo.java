@@ -51,4 +51,11 @@ class ProductoRepositorioMongo implements ProductoRepositorio {
                 ProductoDocumento.class);
         return resultado.getModifiedCount() == 1;
     }
+
+    @Override
+    public boolean devolverStock(String id, int cantidad) {
+        var resultado = plantilla.updateFirst(Query.query(Criteria.where("_id").is(id)),
+                new Update().inc("stock", cantidad), ProductoDocumento.class);
+        return resultado.getModifiedCount() == 1;
+    }
 }

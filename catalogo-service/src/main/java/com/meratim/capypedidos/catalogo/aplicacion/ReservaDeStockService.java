@@ -74,6 +74,32 @@ public class ReservaDeStockService {
         eventos.registrar(new StockReservado(pedidoId, ahora));
     }
 
+    /**
+     * Compensación de la saga: el pedido se canceló y el stock reservado vuelve al catálogo.
+     * Es idempotente: una reserva ya devuelta, o que nunca apartó stock, no se toca.
+     */
+    @Transactional
+    public void devolver(UUID pedidoId) {
+        var reserva = reservas.buscar(pedidoId);
+        if (reserva.isEmpty()) {
+            // Kafka mantiene el orden por pedido: no debería llegar la cancelación antes que el pedido.
+            log.warn("Se canceló el pedido {} pero el catálogo no tiene su reserva", pedidoId);
+            return;
+        }
+        if (!reserva.get().tieneStockApartado()) {
+            log.info("La reserva del pedido {} está {}; no hay stock para devolver", pedidoId,
+                    reserva.get().estado());
+            return;
+        }
+        sumarPorProducto(reserva.get().lineas()).forEach((productoId, cantidad) -> {
+            if (!productos.devolverStock(productoId, cantidad)) {
+                log.warn("No se devolvió el stock de {} del pedido {}: el producto ya no existe",
+                        productoId, pedidoId);
+            }
+        });
+        reservas.actualizar(reserva.get().devuelta());
+    }
+
     /** Si el mismo producto viene en varias líneas, lo que importa es el total. */
     private static Map<String, Integer> sumarPorProducto(List<Reserva.Linea> lineas) {
         return lineas.stream().collect(groupingBy(Reserva.Linea::productoId, LinkedHashMap::new,

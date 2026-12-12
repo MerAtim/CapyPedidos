@@ -109,6 +109,47 @@ class ReservaDeStockServiceTest {
         assertThat(eventos).isEmpty();
     }
 
+    @Test
+    void alCancelarseElPedidoDevuelveElStockReservado() {
+        var pedido = UUID.randomUUID();
+        servicio.reservar(pedido, List.of(new Reserva.Linea("yerba", 3), new Reserva.Linea("azucar", 2)));
+
+        servicio.devolver(pedido);
+
+        assertThat(productos.stock("yerba")).isEqualTo(10);
+        assertThat(productos.stock("azucar")).isEqualTo(2);
+        assertThat(reservas.buscar(pedido)).get().extracting(Reserva::estado).isEqualTo(Reserva.Estado.DEVUELTA);
+    }
+
+    @Test
+    void unaCancelacionRepetidaNoDevuelveDosVeces() {
+        var pedido = UUID.randomUUID();
+        servicio.reservar(pedido, List.of(new Reserva.Linea("yerba", 3)));
+
+        servicio.devolver(pedido);
+        servicio.devolver(pedido);
+
+        assertThat(productos.stock("yerba")).isEqualTo(10);
+    }
+
+    @Test
+    void siLaReservaFueRechazadaNoHayNadaQueDevolver() {
+        var pedido = UUID.randomUUID();
+        servicio.reservar(pedido, List.of(new Reserva.Linea("azucar", 5)));
+
+        servicio.devolver(pedido);
+
+        assertThat(productos.stock("azucar")).isEqualTo(2);
+        assertThat(reservas.buscar(pedido)).get().extracting(Reserva::estado).isEqualTo(Reserva.Estado.RECHAZADA);
+    }
+
+    @Test
+    void siNoConoceElPedidoNoHaceNada() {
+        servicio.devolver(UUID.randomUUID());
+
+        assertThat(productos.stock("yerba")).isEqualTo(10);
+    }
+
     static class ProductosEnMemoria implements ProductoRepositorio {
 
         final Map<String, Producto> datos = new HashMap<>();
@@ -130,6 +171,17 @@ class ReservaDeStockServiceTest {
             }
             datos.put(id, new Producto(id, producto.nombre(), producto.descripcion(), producto.precio(),
                     producto.stock() - cantidad));
+            return true;
+        }
+
+        @Override
+        public boolean devolverStock(String id, int cantidad) {
+            var producto = datos.get(id);
+            if (producto == null) {
+                return false;
+            }
+            datos.put(id, new Producto(id, producto.nombre(), producto.descripcion(), producto.precio(),
+                    producto.stock() + cantidad));
             return true;
         }
 
@@ -165,6 +217,11 @@ class ReservaDeStockServiceTest {
 
         @Override
         public void guardar(Reserva reserva) {
+            datos.put(reserva.pedidoId(), reserva);
+        }
+
+        @Override
+        public void actualizar(Reserva reserva) {
             datos.put(reserva.pedidoId(), reserva);
         }
     }
