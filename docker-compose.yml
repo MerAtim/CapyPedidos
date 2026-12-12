@@ -104,6 +104,17 @@ services:
       test: ["CMD", "curl", "-fs", "http://localhost:8082/actuator/health"]
       <<: *salud-actuator
 
+  notificaciones-service:
+    build: ./notificaciones-service
+    environment:
+      KAFKA_BOOTSTRAP: kafka:9092
+    depends_on:
+      kafka:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8083/actuator/health"]
+      <<: *salud-actuator
+
   api-gateway:
     build: ./api-gateway
     ports:
