@@ -121,4 +121,28 @@ class PedidoApiTest {
         assertThat(mvc.get().uri("/api/pedidos/{id}", UUID.randomUUID()))
                 .hasStatus(HttpStatus.NOT_FOUND);
     }
+
+    @Test
+    void cancelaUnPedidoYNoDejaCancelarloDosVeces() throws Exception {
+        enCatalogo(producto("p1", "100.00", 10));
+        var creado = pedir("""
+                {"items": [{"productoId": "p1", "cantidad": 1}]}
+                """).exchange();
+        String id = JsonPath.read(creado.getResponse().getContentAsString(), "$.id");
+
+        assertThat(mvc.post().uri("/api/pedidos/{id}/cancelacion", id))
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.estado").isEqualTo("CANCELADO");
+        assertThat(mvc.post().uri("/api/pedidos/{id}/cancelacion", id))
+                .hasStatus(HttpStatus.CONFLICT)
+                .bodyJson()
+                .extractingPath("$.detail").asString().contains("está CANCELADO");
+    }
+
+    @Test
+    void cancelarUnPedidoQueNoExisteDa404() {
+        assertThat(mvc.post().uri("/api/pedidos/{id}/cancelacion", UUID.randomUUID()))
+                .hasStatus(HttpStatus.NOT_FOUND);
+    }
 }

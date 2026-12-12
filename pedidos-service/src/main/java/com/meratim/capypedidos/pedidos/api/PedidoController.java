@@ -43,4 +43,10 @@ class PedidoController {
     PedidoResponse obtener(@PathVariable UUID id) {
         return PedidoResponse.desde(pedidos.obtener(id));
     }
+
+    /** La cancelación es un recurso: un POST la crea, en vez de un PATCH que edite el estado a mano. */
+    @PostMapping("/{id}/cancelacion")
+    PedidoResponse cancelar(@PathVariable UUID id) {
+        return PedidoResponse.desde(pedidos.cancelar(id));
+    }
 }

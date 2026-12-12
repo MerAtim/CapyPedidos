@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.meratim.capypedidos.pedidos.aplicacion.eventos.EventoDePedido;
+import com.meratim.capypedidos.pedidos.aplicacion.eventos.PedidoCancelado;
 import com.meratim.capypedidos.pedidos.aplicacion.eventos.PedidoConfirmado;
 import com.meratim.capypedidos.pedidos.aplicacion.eventos.PedidoCreado;
 import com.meratim.capypedidos.pedidos.aplicacion.eventos.PedidoRechazado;
@@ -141,6 +142,31 @@ class PedidoServiceTest {
     void fallaSiLaRespuestaEsDeUnPedidoQueNoExiste() {
         assertThatThrownBy(() -> servicio.confirmar(UUID.randomUUID()))
                 .isInstanceOf(PedidoNoEncontradoException.class);
+    }
+
+    @Test
+    void alCancelarAvisaParaQueElCatalogoDevuelvaElStock() {
+        var pedido = pedidoPendiente();
+        servicio.confirmar(pedido.id());
+        eventos.clear();
+
+        var cancelado = servicio.cancelar(pedido.id());
+
+        assertThat(cancelado.estado()).isEqualTo(EstadoPedido.CANCELADO);
+        assertThat(eventos).singleElement().isInstanceOfSatisfying(PedidoCancelado.class,
+                evento -> assertThat(evento.pedidoId()).isEqualTo(pedido.id()));
+    }
+
+    @Test
+    void siLaReservaLlegaDespuesDeCancelarSeIgnora() {
+        var pedido = pedidoPendiente();
+        servicio.cancelar(pedido.id());
+        eventos.clear();
+
+        servicio.confirmar(pedido.id());
+
+        assertThat(repositorio.pedidos.get(pedido.id()).estado()).isEqualTo(EstadoPedido.CANCELADO);
+        assertThat(eventos).isEmpty();
     }
 
     private Pedido pedidoPendiente() {

@@ -4,6 +4,7 @@ import com.meratim.capypedidos.pedidos.aplicacion.CatalogoNoDisponibleException;
 import com.meratim.capypedidos.pedidos.aplicacion.ProductosInexistentesException;
 import com.meratim.capypedidos.pedidos.aplicacion.StockInsuficienteException;
 import com.meratim.capypedidos.pedidos.dominio.PedidoNoEncontradoException;
+import com.meratim.capypedidos.pedidos.dominio.TransicionInvalidaException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -25,6 +26,12 @@ class ManejadorDeErrores {
 
     @ExceptionHandler(StockInsuficienteException.class)
     ProblemDetail stockInsuficiente(StockInsuficienteException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
+    }
+
+    /** El pedido existe pero su estado actual no permite la operación. */
+    @ExceptionHandler(TransicionInvalidaException.class)
+    ProblemDetail transicionInvalida(TransicionInvalidaException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
     }
 

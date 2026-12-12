@@ -53,6 +53,17 @@ public record Pedido(UUID id, EstadoPedido estado, Instant creadoEn, List<ItemPe
         return new Pedido(id, EstadoPedido.RECHAZADO, creadoEn, items, motivo);
     }
 
+    /**
+     * El cliente se arrepiente. Se puede cancelar mientras está pendiente o ya confirmado; si el
+     * catálogo había reservado stock, lo devuelve al enterarse.
+     */
+    public Pedido cancelar() {
+        if (estado != EstadoPedido.PENDIENTE && estado != EstadoPedido.CONFIRMADO) {
+            throw new TransicionInvalidaException(id, estado, "cancelar");
+        }
+        return new Pedido(id, EstadoPedido.CANCELADO, creadoEn, items, null);
+    }
+
     private void exigirPendiente(String accion) {
         if (!estaPendiente()) {
             throw new TransicionInvalidaException(id, estado, accion);

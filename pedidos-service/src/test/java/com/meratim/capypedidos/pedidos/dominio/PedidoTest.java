@@ -101,4 +101,16 @@ class PedidoTest {
                 .hasMessageContaining("está CONFIRMADO");
         assertThatThrownBy(confirmado::confirmar).isInstanceOf(TransicionInvalidaException.class);
     }
+
+    @Test
+    void seCancelaPendienteOConfirmadoPeroNoRechazado() {
+        var pendiente = Pedido.nuevo(List.of(item("p1", 1, "10.00")), AHORA);
+
+        assertThat(pendiente.cancelar().estado()).isEqualTo(EstadoPedido.CANCELADO);
+        assertThat(pendiente.confirmar().cancelar().estado()).isEqualTo(EstadoPedido.CANCELADO);
+        assertThatThrownBy(() -> pendiente.rechazar("sin stock").cancelar())
+                .isInstanceOf(TransicionInvalidaException.class);
+        assertThatThrownBy(() -> pendiente.cancelar().cancelar())
+                .isInstanceOf(TransicionInvalidaException.class);
+    }
 }

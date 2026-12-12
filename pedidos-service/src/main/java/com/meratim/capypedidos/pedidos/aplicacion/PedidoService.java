@@ -1,6 +1,7 @@
 package com.meratim.capypedidos.pedidos.aplicacion;
 
 import com.meratim.capypedidos.pedidos.aplicacion.eventos.EventoDePedido;
+import com.meratim.capypedidos.pedidos.aplicacion.eventos.PedidoCancelado;
 import com.meratim.capypedidos.pedidos.aplicacion.eventos.PedidoConfirmado;
 import com.meratim.capypedidos.pedidos.aplicacion.eventos.PedidoCreado;
 import com.meratim.capypedidos.pedidos.aplicacion.eventos.PedidoRechazado;
@@ -95,8 +96,21 @@ public class PedidoService {
     }
 
     /**
+     * Cancela el pedido y avisa con {@link PedidoCancelado}: es la compensación de la saga.
+     * Pedidos no toca el stock; el catálogo lo devuelve al recibir el evento.
+     */
+    public Pedido cancelar(UUID id) {
+        return transaccion.execute(estado -> {
+            var cancelado = repositorio.actualizar(obtener(id).cancelar());
+            eventos.registrar(new PedidoCancelado(id, reloj.instant()));
+            return cancelado;
+        });
+    }
+
+    /**
      * Aplica la respuesta del catálogo. Si el pedido ya no está pendiente, la respuesta es un
-     * evento repetido (Kafka entrega al menos una vez) y se ignora: así es idempotente.
+     * evento repetido (Kafka entrega al menos una vez) o llegó después de una cancelación, y se
+     * ignora: así es idempotente.
      */
     private void resolver(UUID id, UnaryOperator<Pedido> transicion,
             BiFunction<Pedido, Instant, EventoDePedido> evento) {
