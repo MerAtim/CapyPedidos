@@ -29,6 +29,7 @@
 	<properties>
 		<java.version>21</java.version>
 		<jacoco.version>0.8.16</jacoco.version>
+		<springdoc.version>3.2.1</springdoc.version>
 		<spring-cloud.version>2026.0.0</spring-cloud.version>
 	</properties>
 	<dependencies>
@@ -55,6 +56,12 @@
 		<dependency>
 			<groupId>org.springframework.cloud</groupId>
 			<artifactId>spring-cloud-starter-netflix-eureka-client</artifactId>
+		</dependency>
+		<dependency>
+			<!-- Genera la especificación OpenAPI desde los controladores y sirve Swagger UI. -->
+			<groupId>org.springdoc</groupId>
+			<artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+			<version>${springdoc.version}</version>
 		</dependency>
 
 		<dependency>
