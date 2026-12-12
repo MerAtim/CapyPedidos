@@ -1,0 +1,21 @@
+server:
+  port: ${PORT:8761}
+
+spring:
+  application:
+    name: discovery-service
+
+eureka:
+  client:
+    # Es el propio registro: no se registra en sí mismo ni pide el listado a nadie.
+    register-with-eureka: false
+    fetch-registry: false
+  server:
+    # En desarrollo, con pocas instancias, el modo de autopreservación solo confunde.
+    enable-self-preservation: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
