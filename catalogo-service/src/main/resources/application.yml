@@ -13,6 +13,17 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9092}
+    consumer:
+      group-id: catalogo-service
+      # Si el catálogo arranca con eventos ya publicados, los procesa desde el principio.
+      auto-offset-reset: earliest
+    producer:
+      # Confirmación de todas las réplicas, y el productor idempotente evita duplicados por reintentos.
+      acks: all
+      properties:
+        enable.idempotence: true
 
 eureka:
   client:
@@ -30,3 +41,10 @@ management:
     health:
       probes:
         enabled: true
+
+capypedidos:
+  topicos:
+    pedidos: pedidos.eventos
+    catalogo: catalogo.eventos
+  outbox:
+    intervalo-ms: 500

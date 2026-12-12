@@ -5,6 +5,10 @@ import com.meratim.capypedidos.catalogo.dominio.ProductoRepositorio;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Repository;
 
 /** Adaptador: implementa el puerto del dominio con Spring Data MongoDB. */
@@ -12,9 +16,11 @@ import org.springframework.stereotype.Repository;
 class ProductoRepositorioMongo implements ProductoRepositorio {
 
     private final ProductoMongoRepository mongo;
+    private final MongoTemplate plantilla;
 
-    ProductoRepositorioMongo(ProductoMongoRepository mongo) {
+    ProductoRepositorioMongo(ProductoMongoRepository mongo, MongoTemplate plantilla) {
         this.mongo = mongo;
+        this.plantilla = plantilla;
     }
 
     @Override
@@ -35,5 +41,14 @@ class ProductoRepositorioMongo implements ProductoRepositorio {
     @Override
     public List<Producto> buscarPorIds(Collection<String> ids) {
         return mongo.findAllById(ids).stream().map(ProductoDocumento::aDominio).toList();
+    }
+
+    /** El filtro {@code stock >= cantidad} y el descuento van en la misma operación de MongoDB. */
+    @Override
+    public boolean descontarStock(String id, int cantidad) {
+        var conStockSuficiente = Query.query(Criteria.where("_id").is(id).and("stock").gte(cantidad));
+        var resultado = plantilla.updateFirst(conStockSuficiente, new Update().inc("stock", -cantidad),
+                ProductoDocumento.class);
+        return resultado.getModifiedCount() == 1;
     }
 }

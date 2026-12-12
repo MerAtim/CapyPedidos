@@ -73,8 +73,11 @@ services:
     environment:
       MONGODB_URI: mongodb://mongo:27017/catalogo?replicaSet=rs0
       EUREKA_URL: http://discovery-service:8761/eureka
+      KAFKA_BOOTSTRAP: kafka:9092
     depends_on:
       mongo:
+        condition: service_healthy
+      kafka:
         condition: service_healthy
       discovery-service:
         condition: service_healthy

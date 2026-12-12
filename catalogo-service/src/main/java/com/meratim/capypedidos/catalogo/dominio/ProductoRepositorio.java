@@ -15,4 +15,12 @@ public interface ProductoRepositorio {
 
     /** Devuelve los que existen; los ids que no existen simplemente no aparecen. */
     List<Producto> buscarPorIds(Collection<String> ids);
+
+    /**
+     * Resta stock solo si alcanza, en una sola operación atómica: nunca deja stock negativo,
+     * aunque dos pedidos compitan por el mismo producto.
+     *
+     * @return {@code false} si no había stock suficiente o el producto no existe
+     */
+    boolean descontarStock(String id, int cantidad);
 }
