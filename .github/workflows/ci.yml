@@ -1,0 +1,88 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# Un push nuevo a la misma rama cancela la corrida anterior, que ya quedó vieja.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  servicio:
+    name: ${{ matrix.servicio }}
+    runs-on: ubuntu-latest
+    strategy:
+      # Si falla un servicio, los demás terminan igual: se ve todo lo que está roto de una vez.
+      fail-fast: false
+      matrix:
+        servicio:
+          - discovery-service
+          - api-gateway
+          - catalogo-service
+          - pedidos-service
+          - notificaciones-service
+    defaults:
+      run:
+        working-directory: ${{ matrix.servicio }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+          cache-dependency-path: ${{ matrix.servicio }}/pom.xml
+
+      # Compila, corre los tests (Testcontainers usa el Docker del runner), genera el informe de
+      # cobertura y falla si queda por debajo del mínimo.
+      - name: Build y tests
+        run: ./mvnw -B verify
+
+      - name: Resumen de cobertura
+        if: always()
+        run: |
+          informe=target/site/jacoco/jacoco.csv
+          [ -f "$informe" ] || exit 0
+          awk -F, 'NR > 1 { lm += $8; lc += $9; rm += $6; rc += $7 }
+            END {
+              printf "### Cobertura de %s\n\n| Líneas | Ramas |\n| --- | --- |\n| %.1f %% | %.1f %% |\n",
+                ENVIRON["SERVICIO"], 100 * lc / (lc + lm), (rc + rm) ? 100 * rc / (rc + rm) : 100
+            }' "$informe" >> "$GITHUB_STEP_SUMMARY"
+        env:
+          SERVICIO: ${{ matrix.servicio }}
+
+      - name: Guardar informe de cobertura
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cobertura-${{ matrix.servicio }}
+          path: ${{ matrix.servicio }}/target/site/jacoco
+          if-no-files-found: ignore
+
+      - name: Guardar resultados de los tests
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tests-${{ matrix.servicio }}
+          path: ${{ matrix.servicio }}/target/surefire-reports
+          if-no-files-found: ignore
+
+  imagenes:
+    name: imágenes Docker
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Validar docker-compose.yml
+        run: docker compose config --quiet
+
+      # Que cada Dockerfile siga construyendo: un test en verde no alcanza si la imagen no arranca a compilar.
+      - name: Construir las imágenes
+        run: docker compose build
