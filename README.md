@@ -12,6 +12,9 @@ flowchart LR
   pedidos -->|"OpenFeign + Resilience4j"| catalogo
   catalogo --> mongo[("MongoDB")]
   pedidos --> postgres[("PostgreSQL")]
+  pedidos <-->|eventos| kafka[["Kafka"]]
+  catalogo <-->|eventos| kafka
+  kafka -->|eventos| notificaciones["notificaciones-service"]
   catalogo -. se registra .-> eureka["discovery-service<br/>Eureka :8761"]
   pedidos -. se registra .-> eureka
   gateway -. busca instancias .-> eureka
@@ -23,6 +26,7 @@ flowchart LR
 | `api-gateway` | Único punto de entrada. Rutea cada pedido HTTP al servicio que corresponde y reparte la carga entre sus instancias. | — |
 | `catalogo-service` | Productos, precios y stock. | MongoDB |
 | `pedidos-service` | Pedidos y su estado. Toma precio y stock del catálogo. | PostgreSQL, con migraciones de Flyway |
+| `notificaciones-service` | Avisa al cliente cómo terminó su pedido. Solo escucha eventos: nadie lo llama. | — |
 
 Cada servicio tiene **su propia base de datos** y nadie más la toca: si pedidos necesita algo del catálogo, se lo pide al catálogo. Por eso el catálogo usa MongoDB y pedidos PostgreSQL, cada uno con lo que mejor le sirve.
 
@@ -41,7 +45,7 @@ Al crear un pedido, `pedidos-service` le pide al catálogo los productos en **un
 * lo rechaza con **409** si no alcanza el stock;
 * guarda en cada ítem el **precio del momento**, así un cambio de precio posterior no altera pedidos ya hechos, y calcula el total.
 
-Todavía no reserva el stock: entre la consulta y la compra otro pedido podría llevarse el último. Eso se resuelve en la fase 3 con una Saga.
+Esta consulta no reserva nada, solo rechaza rápido lo imposible: entre la consulta y la compra otro pedido podría llevarse el último. Quien reserva de verdad es el catálogo, en la [saga del pedido](#saga-del-pedido).
 
 ### Qué pasa si el catálogo falla
 
@@ -54,6 +58,56 @@ La llamada está protegida con **Resilience4j** ([configuración](pedidos-servic
 | Circuit breaker | Si de las últimas llamadas (al menos 5) falla la mitad, se abre: durante 10 s los pedidos fallan al instante con **503**, sin llamar al catálogo, y después deja pasar 2 llamadas de prueba. |
 
 El reintento envuelve al circuit breaker, así cada intento cuenta en su ventana; con el circuito abierto no se reintenta. El estado del breaker se ve en `/actuator/health` de pedidos sin marcar al servicio como caído: pedidos sigue sano aunque el catálogo no.
+
+## Saga del pedido
+
+Un pedido toca dos bases de datos (PostgreSQL de pedidos y MongoDB del catálogo), y no hay una transacción que abarque las dos. Por eso se resuelve con una **Saga coreografiada**: cada servicio hace su parte en su propia transacción y avisa con un evento en **Kafka**; no hay un orquestador central.
+
+```mermaid
+sequenceDiagram
+  actor Cliente
+  participant P as pedidos
+  participant K as Kafka
+  participant C as catálogo
+  participant N as notificaciones
+  Cliente->>P: POST /api/pedidos
+  P-->>Cliente: 201, PENDIENTE
+  P->>K: PedidoCreado
+  K->>C: PedidoCreado
+  alt alcanza el stock de todo el pedido
+    C->>K: StockReservado
+    K->>P: StockReservado
+    P->>K: PedidoConfirmado
+  else falta stock de algún producto
+    C->>K: StockRechazado (motivo)
+    K->>P: StockRechazado
+    P->>K: PedidoRechazado
+  end
+  K->>N: PedidoConfirmado o PedidoRechazado
+  N-->>Cliente: aviso
+```
+
+* El catálogo reserva **todo el pedido o nada**, en una transacción de MongoDB (por eso Mongo corre como replica set). El descuento filtra por `stock >= cantidad` en la misma operación: aunque dos pedidos compitan por el último producto, el stock nunca queda negativo y uno de los dos se rechaza.
+* **Compensación:** `POST /api/pedidos/{id}/cancelacion` cancela un pedido pendiente o confirmado y publica `PedidoCancelado`; si el catálogo había reservado stock, lo devuelve. Si la respuesta del catálogo llega después de cancelar, pedidos la ignora.
+* Los eventos de un mismo pedido usan su id como clave, así caen en la misma partición y se procesan **en orden**: el catálogo nunca ve la cancelación antes que el pedido.
+
+### Que ningún evento se pierda: outbox
+
+Guardar el pedido y publicar en Kafka son dos operaciones; si el servicio se cae entre una y otra, queda un pedido sin evento o un evento sin pedido. Con el patrón **Transactional Outbox**, el evento se guarda en una tabla `outbox` (o colección, en el catálogo) **en la misma transacción** que el cambio de negocio, y un proceso aparte lo publica en Kafka y lo marca como enviado. En pedidos, el relay toma los pendientes con `FOR UPDATE SKIP LOCKED`, así varias instancias publican a la vez sin pisarse.
+
+### Que un evento repetido no haga daño: idempotencia
+
+El outbox garantiza entrega **al menos una vez**: si el relay se cae después de publicar y antes de marcar, el evento sale de nuevo. Por eso cada consumidor tolera repetidos:
+
+| Consumidor | Cómo reconoce un repetido |
+| --- | --- |
+| Catálogo | Guarda una reserva por pedido, con el id del pedido como `_id`: no reserva ni devuelve dos veces. |
+| Pedidos | Solo un pedido `PENDIENTE` acepta la respuesta del catálogo. Una columna `version` evita que dos cambios simultáneos se pisen. |
+| Notificaciones | Recuerda los últimos `evento-id` que avisó, para no mandar dos veces el mismo mail. |
+
+Un evento que falla se reintenta con espera creciente (0,5 s, 1 s, 2 s, 4 s). Si no se recupera, va a un tópico `.DLT` (dead letter) para revisarlo a mano, sin frenar a los demás. Un mensaje mal formado va directo, porque reintentarlo no lo arregla.
+
+Cada servicio lee de los eventos solo los campos que usa e ignora el resto, sin compartir clases: un servicio puede agregar campos a sus eventos sin romper a los otros.
 
 ## Cómo correrlo
 
@@ -82,15 +136,24 @@ curl -i -X POST http://localhost:8080/api/productos \
 curl http://localhost:8080/api/productos
 
 # Crear un pedido (usá el id del producto que devolvió el primer comando).
-# La respuesta trae el precio unitario de cada ítem y el total.
+# La respuesta trae el precio unitario de cada ítem y el total, y el estado PENDIENTE.
 curl -i -X POST http://localhost:8080/api/pedidos \
   -H "Content-Type: application/json" \
   -d '{"items": [{"productoId": "<id-del-producto>", "cantidad": 2}]}'
+
+# Un momento después el catálogo ya respondió: CONFIRMADO, o RECHAZADO con el motivo
+curl http://localhost:8080/api/pedidos/<id-del-pedido>
+
+# Cancelarlo devuelve el stock al catálogo
+curl -X POST http://localhost:8080/api/pedidos/<id-del-pedido>/cancelacion
+
+# El aviso al cliente, como mail simulado
+docker compose logs notificaciones-service | grep "mail simulado"
 ```
 
 ### Tests
 
-Cada servicio se prueba por separado. Los tests de integración levantan MongoDB o PostgreSQL de verdad con Testcontainers, así que necesitan Docker. El cliente del catálogo, con sus reintentos y su circuit breaker, se prueba contra un catálogo simulado con WireMock.
+Cada servicio se prueba por separado. Los tests de integración levantan MongoDB, PostgreSQL y Kafka de verdad con Testcontainers, así que necesitan Docker. Los de la saga publican un evento en Kafka y verifican el resultado en la base y el evento de respuesta. El cliente del catálogo, con sus reintentos y su circuit breaker, se prueba contra un catálogo simulado con WireMock.
 
 ```bash
 cd catalogo-service && ./mvnw test
@@ -100,10 +163,10 @@ cd catalogo-service && ./mvnw test
 
 - [x] **Fase 1. Esqueleto:** Eureka, API Gateway, catálogo con MongoDB y pedidos con PostgreSQL, todo con Docker Compose.
 - [x] **Fase 2. Comunicación síncrona:** pedidos consulta precio y stock en el catálogo con OpenFeign, con timeouts, reintentos y circuit breaker de Resilience4j.
-- [ ] **Fase 3. Comunicación asíncrona:** Kafka y una Saga coreografiada para reservar stock (`PedidoCreado` → `StockReservado` o `StockRechazado`), y un servicio de notificaciones.
+- [x] **Fase 3. Comunicación asíncrona:** Kafka y una Saga coreografiada para reservar stock (`PedidoCreado` → `StockReservado` o `StockRechazado`), con outbox, consumidores idempotentes, compensación al cancelar y un servicio de notificaciones.
 - [ ] **Fase 4. Calidad:** CI con GitHub Actions, cobertura con JaCoCo y documentación OpenAPI.
 - [ ] **Fase 5. Observabilidad:** tracing distribuido con Micrometer y Zipkin, para seguir un pedido a través de todos los servicios.
 
 ## Stack
 
-Java 21 · Spring Boot 4.2 · Spring Cloud 2026.0 (Gateway, Netflix Eureka, OpenFeign) · Resilience4j · Spring Data MongoDB · Spring Data JPA · PostgreSQL 18 · MongoDB 8 · Flyway · JUnit 5 · Testcontainers · WireMock · Docker Compose
+Java 21 · Spring Boot 4.2 · Spring Cloud 2026.0 (Gateway, Netflix Eureka, OpenFeign) · Resilience4j · Apache Kafka (Spring for Apache Kafka) · Spring Data MongoDB · Spring Data JPA · PostgreSQL 18 · MongoDB 8 · Flyway · JUnit 5 · Testcontainers · WireMock · Docker Compose
