@@ -33,4 +33,14 @@ class AvisoDePedidosServiceTest {
         assertThat(enviadas).singleElement()
                 .satisfies(n -> assertThat(n.cuerpo()).startsWith("Motivo: Stock insuficiente de Yerba"));
     }
+
+    @Test
+    void alCancelarseConfirmaQueNoSeCobra() {
+        avisos.pedidoCancelado(UUID.randomUUID());
+
+        assertThat(enviadas).singleElement().satisfies(n -> {
+            assertThat(n.asunto()).isEqualTo("Cancelaste tu pedido");
+            assertThat(n.cuerpo()).contains("no se te va a cobrar");
+        });
+    }
 }
