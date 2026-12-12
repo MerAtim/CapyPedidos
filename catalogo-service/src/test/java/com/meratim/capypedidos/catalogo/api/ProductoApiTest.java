@@ -1,0 +1,60 @@
+package com.meratim.capypedidos.catalogo.api;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.meratim.capypedidos.catalogo.TestcontainersConfiguration;
+import com.jayway.jsonpath.JsonPath;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.assertj.MockMvcTester;
+
+/** Prueba la API de punta a punta contra un MongoDB real en un contenedor. */
+@SpringBootTest(properties = "eureka.client.enabled=false")
+@AutoConfigureMockMvc
+@Import(TestcontainersConfiguration.class)
+class ProductoApiTest {
+
+    @Autowired
+    MockMvcTester mvc;
+
+    @Test
+    void creaUnProductoYLoDevuelvePorSuId() throws Exception {
+        var creado = mvc.post().uri("/api/productos")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"nombre": "Yerba mate", "descripcion": "1 kg", "precio": 4500.50, "stock": 12}
+                        """)
+                .exchange();
+
+        assertThat(creado).hasStatus(HttpStatus.CREATED).containsHeader("Location");
+        String id = JsonPath.read(creado.getResponse().getContentAsString(), "$.id");
+
+        assertThat(mvc.get().uri("/api/productos/{id}", id))
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.precio").isEqualTo(4500.50);
+    }
+
+    @Test
+    void responde404SiElProductoNoExiste() {
+        assertThat(mvc.get().uri("/api/productos/{id}", "no-existe"))
+                .hasStatus(HttpStatus.NOT_FOUND)
+                .bodyJson()
+                .extractingPath("$.detail").asString().contains("no-existe");
+    }
+
+    @Test
+    void responde400SiFaltanDatos() {
+        assertThat(mvc.post().uri("/api/productos")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"nombre": "", "precio": -1}
+                        """))
+                .hasStatus(HttpStatus.BAD_REQUEST);
+    }
+}
