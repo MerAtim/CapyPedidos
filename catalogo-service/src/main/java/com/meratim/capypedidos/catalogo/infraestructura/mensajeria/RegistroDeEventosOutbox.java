@@ -16,13 +16,15 @@ class RegistroDeEventosOutbox implements RegistroDeEventos {
     private final OutboxMongoRepository outbox;
     private final ObjectMapper json;
     private final Clock reloj;
+    private final ContextoDeTraza traza;
     private final String topico;
 
-    RegistroDeEventosOutbox(OutboxMongoRepository outbox, ObjectMapper json, Clock reloj,
+    RegistroDeEventosOutbox(OutboxMongoRepository outbox, ObjectMapper json, Clock reloj, ContextoDeTraza traza,
             @Value("${capypedidos.topicos.catalogo}") String topico) {
         this.outbox = outbox;
         this.json = json;
         this.reloj = reloj;
+        this.traza = traza;
         this.topico = topico;
     }
 
@@ -31,6 +33,6 @@ class RegistroDeEventosOutbox implements RegistroDeEventos {
     @Transactional(propagation = Propagation.MANDATORY)
     public void registrar(EventoDeCatalogo evento) {
         outbox.insert(EventoOutboxDocumento.nuevo(topico, evento.pedidoId().toString(), evento.tipo(),
-                json.writeValueAsString(evento), reloj.instant()));
+                json.writeValueAsString(evento), reloj.instant(), traza.capturar()));
     }
 }

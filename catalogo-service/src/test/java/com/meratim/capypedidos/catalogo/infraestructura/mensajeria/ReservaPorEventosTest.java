@@ -21,13 +21,20 @@ import org.apache.kafka.clients.producer.ProducerRecord;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.micrometer.tracing.test.autoconfigure.AutoConfigureTracing;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.kafka.core.ConsumerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
 
-/** De punta a punta: un PedidoCreado entra por Kafka, se reserva en MongoDB y la respuesta sale por Kafka. */
-@SpringBootTest
+/**
+ * De punta a punta: un PedidoCreado entra por Kafka, se reserva en MongoDB y la respuesta sale por Kafka.
+ *
+ * <p>Las trazas quedan activas como en producción (sin export, Spring Boot no propaga el contexto),
+ * pero no se envían a Zipkin.
+ */
+@SpringBootTest(properties = "management.tracing.export.zipkin.enabled=false")
+@AutoConfigureTracing(export = true)
 @Import(TestcontainersConfiguration.class)
 class ReservaPorEventosTest {
 
@@ -103,17 +110,38 @@ class ReservaPorEventosTest {
         await().atMost(Duration.ofSeconds(20)).until(() -> stock(mate), is(4));
     }
 
+    @Test
+    void laRespuestaContinuaLaTrazaDelPedido() throws Exception {
+        var termo = productos.guardar(Producto.nuevo("Termo", null, new BigDecimal("30000.00"), 2));
+        var pedido = UUID.randomUUID().toString();
+        var trazaId = "4bf92f3577b34da6a3ce929d0e0e4736";
+
+        publicarPedidoCreado(null, pedido, termo.id(), 1, "00-" + trazaId + "-00f067aa0ba902b7-01");
+
+        // traceparent = versión-trazaId-spanId-flags: misma traza, con un span propio de la publicación.
+        assertThat(encabezado(esperarRespuesta(pedido), "traceparent")).startsWith("00-" + trazaId + "-")
+                .doesNotContain("00f067aa0ba902b7");
+    }
+
     private void publicarPedidoCreado(String pedidoId, String productoId, int cantidad) throws Exception {
         publicarPedidoCreado(null, pedidoId, productoId, cantidad);
     }
 
     private void publicarPedidoCreado(Integer particion, String pedidoId, String productoId, int cantidad)
             throws Exception {
+        publicarPedidoCreado(particion, pedidoId, productoId, cantidad, null);
+    }
+
+    private void publicarPedidoCreado(Integer particion, String pedidoId, String productoId, int cantidad,
+            String traceparent) throws Exception {
         var registro = new ProducerRecord<>(topicoDePedidos, particion, pedidoId, """
                 {"pedidoId": "%s", "items": [{"productoId": "%s", "cantidad": %d}],
                  "ocurridoEn": "2026-12-12T15:00:00Z", "campoNuevo": "se ignora"}
                 """.formatted(pedidoId, productoId, cantidad));
         registro.headers().add("tipo", "PedidoCreado".getBytes(StandardCharsets.UTF_8));
+        if (traceparent != null) {
+            registro.headers().add("traceparent", traceparent.getBytes(StandardCharsets.UTF_8));
+        }
         kafka.send(registro).get();
     }
 
