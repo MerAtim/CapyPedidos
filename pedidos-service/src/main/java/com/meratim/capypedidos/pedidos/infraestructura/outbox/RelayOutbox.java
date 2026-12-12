@@ -27,11 +27,13 @@ class RelayOutbox {
     private final OutboxRepository outbox;
     private final KafkaTemplate<String, String> kafka;
     private final Clock reloj;
+    private final ContextoDeTraza traza;
 
-    RelayOutbox(OutboxRepository outbox, KafkaTemplate<String, String> kafka, Clock reloj) {
+    RelayOutbox(OutboxRepository outbox, KafkaTemplate<String, String> kafka, Clock reloj, ContextoDeTraza traza) {
         this.outbox = outbox;
         this.kafka = kafka;
         this.reloj = reloj;
+        this.traza = traza;
     }
 
     @Scheduled(fixedDelayString = "${capypedidos.outbox.intervalo-ms:500}")
@@ -42,7 +44,15 @@ class RelayOutbox {
                 var registro = new ProducerRecord<>(evento.topico(), evento.clave(), evento.payload());
                 registro.headers().add("tipo", evento.tipo().getBytes(StandardCharsets.UTF_8));
                 registro.headers().add("evento-id", evento.eventoId().toString().getBytes(StandardCharsets.UTF_8));
-                kafka.send(registro).get(10, TimeUnit.SECONDS);
+                var span = traza.iniciarPublicacion(evento.contextoTraza(), evento.tipo(), registro.headers());
+                try {
+                    kafka.send(registro).get(10, TimeUnit.SECONDS);
+                } catch (Exception e) {
+                    span.error(e);
+                    throw e;
+                } finally {
+                    span.end();
+                }
                 evento.marcarPublicado(reloj.instant());
             } catch (Exception e) {
                 // Se corta el lote para no desordenar: lo que quedó sin marcar sale en la próxima vuelta.

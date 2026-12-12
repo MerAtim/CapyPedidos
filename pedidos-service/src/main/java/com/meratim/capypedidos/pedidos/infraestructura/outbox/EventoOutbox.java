@@ -40,16 +40,22 @@ class EventoOutbox {
     @Column(name = "publicado_en")
     private Instant publicadoEn;
 
+    /** La traza del request que generó el evento, para continuarla al publicarlo. */
+    @Column(name = "contexto_traza", length = 1000)
+    private String contextoTraza;
+
     protected EventoOutbox() {
     }
 
-    EventoOutbox(String topico, String clave, String tipo, String payload, Instant creadoEn) {
+    EventoOutbox(String topico, String clave, String tipo, String payload, Instant creadoEn,
+            String contextoTraza) {
         this.eventoId = UUID.randomUUID();
         this.topico = topico;
         this.clave = clave;
         this.tipo = tipo;
         this.payload = payload;
         this.creadoEn = creadoEn;
+        this.contextoTraza = contextoTraza;
     }
 
     void marcarPublicado(Instant cuando) {
@@ -74,6 +80,10 @@ class EventoOutbox {
 
     String payload() {
         return payload;
+    }
+
+    String contextoTraza() {
+        return contextoTraza;
     }
 
     Instant publicadoEn() {

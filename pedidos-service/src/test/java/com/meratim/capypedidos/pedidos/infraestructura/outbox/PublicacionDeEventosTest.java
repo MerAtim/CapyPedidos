@@ -20,6 +20,7 @@ import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.micrometer.tracing.test.autoconfigure.AutoConfigureTracing;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
@@ -28,8 +29,14 @@ import org.springframework.kafka.core.ConsumerFactory;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
-/** De punta a punta: el pedido entra por la API, pasa por el outbox y llega a Kafka. */
-@SpringBootTest
+/**
+ * De punta a punta: el pedido entra por la API, pasa por el outbox y llega a Kafka.
+ *
+ * <p>Las trazas quedan activas como en producción (sin export, Spring Boot no propaga el contexto),
+ * pero no se envían a Zipkin.
+ */
+@SpringBootTest(properties = "management.tracing.export.zipkin.enabled=false")
+@AutoConfigureTracing(export = true)
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 class PublicacionDeEventosTest {
@@ -69,6 +76,29 @@ class PublicacionDeEventosTest {
         assertThat((Integer) JsonPath.read(mensaje.value(), "$.items[0].cantidad")).isEqualTo(2);
         assertThat(outbox.findAll()).filteredOn(e -> e.clave().equals(pedidoId))
                 .singleElement().satisfies(e -> assertThat(e.publicadoEn()).isNotNull());
+    }
+
+    @Test
+    void elMensajeContinuaLaTrazaDelRequestQueCreoElPedido() throws Exception {
+        given(catalogo.buscar(anyCollection()))
+                .willReturn(List.of(new ProductoCatalogo("mate", "Mate", new BigDecimal("15000.00"), 3)));
+        var trazaId = "4bf92f3577b34da6a3ce929d0e0e4736";
+
+        var respuesta = mvc.post().uri("/api/pedidos").contentType(MediaType.APPLICATION_JSON)
+                .header("traceparent", "00-" + trazaId + "-00f067aa0ba902b7-01")
+                .content("""
+                        {"items": [{"productoId": "mate", "cantidad": 1}]}
+                        """)
+                .exchange();
+        String pedidoId = JsonPath.read(respuesta.getResponse().getContentAsString(), "$.id");
+
+        var mensaje = esperarMensaje(pedidoId);
+
+        // traceparent = versión-trazaId-spanId-flags: misma traza, con un span propio de la publicación.
+        assertThat(encabezado(mensaje, "traceparent")).startsWith("00-" + trazaId + "-")
+                .doesNotContain("00f067aa0ba902b7");
+        assertThat(outbox.findAll()).filteredOn(e -> e.clave().equals(pedidoId))
+                .singleElement().satisfies(e -> assertThat(e.contextoTraza()).contains(trazaId));
     }
 
     private ConsumerRecord<String, String> esperarMensaje(String clave) {
