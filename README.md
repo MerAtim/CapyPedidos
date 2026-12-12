@@ -111,6 +111,20 @@ Un evento que falla se reintenta con espera creciente (0,5 s, 1 s, 2 s, 4 s). Si
 
 Cada servicio lee de los eventos solo los campos que usa e ignora el resto, sin compartir clases: un servicio puede agregar campos a sus eventos sin romper a los otros.
 
+## Observabilidad: seguir un pedido
+
+Un pedido pasa por cinco servicios, dos bases de datos y tres eventos de Kafka. Con **tracing distribuido** (Micrometer Tracing con Brave) cada paso deja un *span*, y todos los spans de un mismo pedido comparten un `traceId`. **Zipkin** los junta y muestra el recorrido completo, con cuánto tardó cada parte:
+
+![Traza de un pedido en Zipkin: del gateway a pedidos, la llamada al catálogo y la saga por Kafka hasta notificaciones](docs/traza-zipkin.png)
+
+* **HTTP:** el gateway, pedidos, el cliente Feign y el catálogo pasan el contexto en el encabezado W3C `traceparent`.
+* **Kafka:** el contexto viaja en los encabezados del mensaje, y cada consumidor continúa la traza del productor.
+* **A través del outbox:** el evento se publica después, desde el relay, y ahí la traza se cortaría. Para que no pase, al guardar el evento en el outbox se guarda también el contexto de la traza, y el relay publica con un span hijo de ese contexto. Así la saga entera, hasta el mail de notificaciones, queda en **una sola traza** con el request que la empezó.
+* **Logs:** cada línea de log lleva `traceId-spanId`; con el `traceId` de un error se encuentra su traza en Zipkin.
+* **Sin ruido:** se descartan los healthchecks del actuator, las consultas del gateway a Eureka y las vueltas del relay que no publican nada.
+
+En desarrollo se registran todas las trazas (`management.tracing.sampling.probability: 1.0`); en producción se muestrearía una parte.
+
 ## Cómo correrlo
 
 Requisito: Docker.
@@ -124,6 +138,7 @@ La primera vez tarda unos minutos en compilar las imágenes. Después:
 * API, a través del gateway: http://localhost:8080
 * Documentación interactiva (Swagger UI) de todas las APIs: http://localhost:8080/swagger-ui.html
 * Panel de Eureka, con los servicios registrados: http://localhost:8761
+* Zipkin, con la traza de cada request: http://localhost:9411
 
 Las contraseñas del `docker-compose.yml` son solo para desarrollo local. Para cambiar la de PostgreSQL, definí `POSTGRES_PASSWORD` en un archivo `.env`.
 
@@ -150,13 +165,14 @@ curl http://localhost:8080/api/pedidos/<id-del-pedido>
 # Cancelarlo devuelve el stock al catálogo
 curl -X POST http://localhost:8080/api/pedidos/<id-del-pedido>/cancelacion
 
-# El aviso al cliente, como mail simulado
+# El aviso al cliente, como mail simulado. El primer valor entre corchetes es el traceId:
+# buscalo en Zipkin (http://localhost:9411) para ver el recorrido completo del pedido.
 docker compose logs notificaciones-service | grep "mail simulado"
 ```
 
 ### Tests
 
-Cada servicio se prueba por separado. Los tests de integración levantan MongoDB, PostgreSQL y Kafka de verdad con Testcontainers, así que necesitan Docker. Los de la saga publican un evento en Kafka y verifican el resultado en la base y el evento de respuesta. El cliente del catálogo, con sus reintentos y su circuit breaker, se prueba contra un catálogo simulado con WireMock.
+Cada servicio se prueba por separado. Los tests de integración levantan MongoDB, PostgreSQL y Kafka de verdad con Testcontainers, así que necesitan Docker. Los de la saga publican un evento en Kafka y verifican el resultado en la base y el evento de respuesta. El cliente del catálogo, con sus reintentos y su circuit breaker, se prueba contra un catálogo simulado con WireMock. Otros tests verifican que el evento publicado continúa la traza del request o del evento que lo originó.
 
 ```bash
 cd catalogo-service && ./mvnw verify
@@ -176,8 +192,8 @@ cd catalogo-service && ./mvnw verify
 - [x] **Fase 2. Comunicación síncrona:** pedidos consulta precio y stock en el catálogo con OpenFeign, con timeouts, reintentos y circuit breaker de Resilience4j.
 - [x] **Fase 3. Comunicación asíncrona:** Kafka y una Saga coreografiada para reservar stock (`PedidoCreado` → `StockReservado` o `StockRechazado`), con outbox, consumidores idempotentes, compensación al cancelar y un servicio de notificaciones.
 - [x] **Fase 4. Calidad:** CI con GitHub Actions, cobertura con JaCoCo con un mínimo exigido y documentación OpenAPI reunida en el gateway.
-- [ ] **Fase 5. Observabilidad:** tracing distribuido con Micrometer y Zipkin, para seguir un pedido a través de todos los servicios.
+- [x] **Fase 5. Observabilidad:** tracing distribuido con Micrometer y Zipkin, para seguir un pedido a través de todos los servicios, incluso a través del outbox.
 
 ## Stack
 
-Java 21 · Spring Boot 4.2 · Spring Cloud 2026.0 (Gateway, Netflix Eureka, OpenFeign) · Resilience4j · Apache Kafka (Spring for Apache Kafka) · Spring Data MongoDB · Spring Data JPA · PostgreSQL 18 · MongoDB 8 · Flyway · springdoc-openapi · JUnit 5 · Testcontainers · WireMock · JaCoCo · Docker Compose · GitHub Actions
+Java 21 · Spring Boot 4.2 · Spring Cloud 2026.0 (Gateway, Netflix Eureka, OpenFeign) · Resilience4j · Apache Kafka (Spring for Apache Kafka) · Micrometer Tracing · Zipkin · Spring Data MongoDB · Spring Data JPA · PostgreSQL 18 · MongoDB 8 · Flyway · springdoc-openapi · JUnit 5 · Testcontainers · WireMock · JaCoCo · Docker Compose · GitHub Actions
