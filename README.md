@@ -1,5 +1,7 @@
 # CapyPedidos
 
+[![CI](https://github.com/MerAtim/CapyPedidos/actions/workflows/ci.yml/badge.svg)](https://github.com/MerAtim/CapyPedidos/actions/workflows/ci.yml)
+
 Tienda con pedidos armada como **microservicios** con Java 21, Spring Boot 4 y Spring Cloud. Es un proyecto de aprendizaje: cada fase suma una pieza típica de una arquitectura de microservicios, con tests contra bases de datos reales.
 
 ## Arquitectura
@@ -120,6 +122,7 @@ docker compose up --build
 La primera vez tarda unos minutos en compilar las imágenes. Después:
 
 * API, a través del gateway: http://localhost:8080
+* Documentación interactiva (Swagger UI) de todas las APIs: http://localhost:8080/swagger-ui.html
 * Panel de Eureka, con los servicios registrados: http://localhost:8761
 
 Las contraseñas del `docker-compose.yml` son solo para desarrollo local. Para cambiar la de PostgreSQL, definí `POSTGRES_PASSWORD` en un archivo `.env`.
@@ -156,17 +159,25 @@ docker compose logs notificaciones-service | grep "mail simulado"
 Cada servicio se prueba por separado. Los tests de integración levantan MongoDB, PostgreSQL y Kafka de verdad con Testcontainers, así que necesitan Docker. Los de la saga publican un evento en Kafka y verifican el resultado en la base y el evento de respuesta. El cliente del catálogo, con sus reintentos y su circuit breaker, se prueba contra un catálogo simulado con WireMock.
 
 ```bash
-cd catalogo-service && ./mvnw test
+cd catalogo-service && ./mvnw verify
 ```
+
+`verify` corre los tests y deja el informe de cobertura de JaCoCo en `target/site/jacoco/index.html`.
+
+## Calidad
+
+* **Integración continua:** en cada push y pull request, [GitHub Actions](.github/workflows/ci.yml) compila y prueba cada servicio en paralelo, con Testcontainers sobre el Docker del runner, y construye todas las imágenes de `docker-compose.yml`. El resumen de cada corrida muestra la cobertura por servicio.
+* **Cobertura:** JaCoCo mide cada servicio, y en catálogo, pedidos y notificaciones el build **falla si la cobertura de líneas baja del 85 %**. Hoy está por encima del 90 % en los tres. Discovery y gateway quedan afuera del mínimo porque casi no tienen código propio: son configuración.
+* **Documentación OpenAPI:** catálogo y pedidos generan su especificación con springdoc, con ejemplos y todas las respuestas de error en formato Problem Details. El gateway las reúne en un solo Swagger UI, y "Try it out" llama a la API a través del gateway, igual que un cliente real. Un test por servicio verifica que la especificación siga describiendo los endpoints y sus errores.
 
 ## Plan por fases
 
 - [x] **Fase 1. Esqueleto:** Eureka, API Gateway, catálogo con MongoDB y pedidos con PostgreSQL, todo con Docker Compose.
 - [x] **Fase 2. Comunicación síncrona:** pedidos consulta precio y stock en el catálogo con OpenFeign, con timeouts, reintentos y circuit breaker de Resilience4j.
 - [x] **Fase 3. Comunicación asíncrona:** Kafka y una Saga coreografiada para reservar stock (`PedidoCreado` → `StockReservado` o `StockRechazado`), con outbox, consumidores idempotentes, compensación al cancelar y un servicio de notificaciones.
-- [ ] **Fase 4. Calidad:** CI con GitHub Actions, cobertura con JaCoCo y documentación OpenAPI.
+- [x] **Fase 4. Calidad:** CI con GitHub Actions, cobertura con JaCoCo con un mínimo exigido y documentación OpenAPI reunida en el gateway.
 - [ ] **Fase 5. Observabilidad:** tracing distribuido con Micrometer y Zipkin, para seguir un pedido a través de todos los servicios.
 
 ## Stack
 
-Java 21 · Spring Boot 4.2 · Spring Cloud 2026.0 (Gateway, Netflix Eureka, OpenFeign) · Resilience4j · Apache Kafka (Spring for Apache Kafka) · Spring Data MongoDB · Spring Data JPA · PostgreSQL 18 · MongoDB 8 · Flyway · JUnit 5 · Testcontainers · WireMock · Docker Compose
+Java 21 · Spring Boot 4.2 · Spring Cloud 2026.0 (Gateway, Netflix Eureka, OpenFeign) · Resilience4j · Apache Kafka (Spring for Apache Kafka) · Spring Data MongoDB · Spring Data JPA · PostgreSQL 18 · MongoDB 8 · Flyway · springdoc-openapi · JUnit 5 · Testcontainers · WireMock · JaCoCo · Docker Compose · GitHub Actions
