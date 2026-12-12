@@ -4,6 +4,7 @@ import com.meratim.capypedidos.catalogo.dominio.Producto;
 import com.meratim.capypedidos.catalogo.dominio.ProductoNoEncontradoException;
 import com.meratim.capypedidos.catalogo.dominio.ProductoRepositorio;
 import java.math.BigDecimal;
+import java.util.Collection;
 import java.util.List;
 import org.springframework.stereotype.Service;
 
@@ -23,6 +24,10 @@ public class CatalogoService {
 
     public List<Producto> listar() {
         return repositorio.listar();
+    }
+
+    public List<Producto> buscarPorIds(Collection<String> ids) {
+        return repositorio.buscarPorIds(ids);
     }
 
     public Producto obtener(String id) {

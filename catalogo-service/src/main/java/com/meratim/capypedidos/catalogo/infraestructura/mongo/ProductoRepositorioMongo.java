@@ -2,6 +2,7 @@ package com.meratim.capypedidos.catalogo.infraestructura.mongo;
 
 import com.meratim.capypedidos.catalogo.dominio.Producto;
 import com.meratim.capypedidos.catalogo.dominio.ProductoRepositorio;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.stereotype.Repository;
@@ -29,5 +30,10 @@ class ProductoRepositorioMongo implements ProductoRepositorio {
     @Override
     public List<Producto> listar() {
         return mongo.findAll().stream().map(ProductoDocumento::aDominio).toList();
+    }
+
+    @Override
+    public List<Producto> buscarPorIds(Collection<String> ids) {
+        return mongo.findAllById(ids).stream().map(ProductoDocumento::aDominio).toList();
     }
 }

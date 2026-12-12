@@ -1,5 +1,6 @@
 package com.meratim.capypedidos.catalogo.dominio;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -11,4 +12,7 @@ public interface ProductoRepositorio {
     Optional<Producto> buscarPorId(String id);
 
     List<Producto> listar();
+
+    /** Devuelve los que existen; los ids que no existen simplemente no aparecen. */
+    List<Producto> buscarPorIds(Collection<String> ids);
 }

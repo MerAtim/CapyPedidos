@@ -41,6 +41,27 @@ class ProductoApiTest {
     }
 
     @Test
+    void buscaVariosProductosPorIdEnUnaSolaConsulta() throws Exception {
+        String yerba = crearProducto("Yerba", "4500.00");
+        String azucar = crearProducto("Azúcar", "1200.00");
+
+        assertThat(mvc.get().uri("/api/productos?ids={a},{b},{c}", yerba, azucar, "no-existe"))
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$[*].id").asArray().containsExactlyInAnyOrder(yerba, azucar);
+    }
+
+    private String crearProducto(String nombre, String precio) throws Exception {
+        var respuesta = mvc.post().uri("/api/productos")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"nombre": "%s", "precio": %s, "stock": 5}
+                        """.formatted(nombre, precio))
+                .exchange();
+        return JsonPath.read(respuesta.getResponse().getContentAsString(), "$.id");
+    }
+
+    @Test
     void responde404SiElProductoNoExiste() {
         assertThat(mvc.get().uri("/api/productos/{id}", "no-existe"))
                 .hasStatus(HttpStatus.NOT_FOUND)
