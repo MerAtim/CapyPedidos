@@ -15,6 +15,48 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+  cloud:
+    openfeign:
+      client:
+        config:
+          catalogo-service:
+            # Un catálogo lento no puede colgar a pedidos: se corta y cuenta como falla.
+            connect-timeout: 1000
+            read-timeout: 2000
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      catalogo:
+        # Mira las últimas 10 llamadas; con al menos 5 y la mitad fallidas, abre el circuito.
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        # Abierto, rechaza al instante durante 10 s; después deja pasar 2 llamadas de prueba.
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 2
+        automatic-transition-from-open-to-half-open-enabled: true
+        # Solo cuentan como falla los errores del catálogo o de la red, no un 4xx.
+        record-exceptions:
+          - feign.FeignException$FeignServerException
+          - feign.RetryableException
+        register-health-indicator: true
+        # El estado del breaker se ve en /actuator/health, pero no tira abajo a pedidos.
+        allow-health-indicator-to-fail: false
+  retry:
+    instances:
+      catalogo:
+        # Hasta 3 intentos, esperando 200 ms y después 400 ms.
+        max-attempts: 3
+        wait-duration: 200ms
+        enable-exponential-backoff: true
+        exponential-backoff-multiplier: 2
+        retry-exceptions:
+          - feign.FeignException$FeignServerException
+          - feign.RetryableException
+        # Con el circuito abierto no tiene sentido insistir.
+        ignore-exceptions:
+          - io.github.resilience4j.circuitbreaker.CallNotPermittedException
 
 eureka:
   client:
@@ -32,3 +74,7 @@ management:
     health:
       probes:
         enabled: true
+      show-components: always
+  health:
+    circuitbreakers:
+      enabled: true
