@@ -1,0 +1,32 @@
+server:
+  port: ${PORT:8081}
+
+spring:
+  application:
+    name: catalogo-service
+  mongodb:
+    uri: ${MONGODB_URI:mongodb://localhost:27017/catalogo}
+  data:
+    mongodb:
+      representation:
+        big-decimal: decimal128
+  mvc:
+    problemdetails:
+      enabled: true
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+  instance:
+    prefer-ip-address: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true

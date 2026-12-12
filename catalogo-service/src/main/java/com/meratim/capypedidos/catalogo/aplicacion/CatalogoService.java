@@ -1,0 +1,31 @@
+package com.meratim.capypedidos.catalogo.aplicacion;
+
+import com.meratim.capypedidos.catalogo.dominio.Producto;
+import com.meratim.capypedidos.catalogo.dominio.ProductoNoEncontradoException;
+import com.meratim.capypedidos.catalogo.dominio.ProductoRepositorio;
+import java.math.BigDecimal;
+import java.util.List;
+import org.springframework.stereotype.Service;
+
+/** Casos de uso del catálogo. */
+@Service
+public class CatalogoService {
+
+    private final ProductoRepositorio repositorio;
+
+    public CatalogoService(ProductoRepositorio repositorio) {
+        this.repositorio = repositorio;
+    }
+
+    public Producto crear(String nombre, String descripcion, BigDecimal precio, int stock) {
+        return repositorio.guardar(Producto.nuevo(nombre, descripcion, precio, stock));
+    }
+
+    public List<Producto> listar() {
+        return repositorio.listar();
+    }
+
+    public Producto obtener(String id) {
+        return repositorio.buscarPorId(id).orElseThrow(() -> new ProductoNoEncontradoException(id));
+    }
+}
