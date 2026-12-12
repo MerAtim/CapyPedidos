@@ -5,6 +5,9 @@ spring:
   application:
     name: api-gateway
   cloud:
+    loadbalancer:
+      cache:
+        ttl: 5s
     gateway:
       server:
         webflux:
@@ -23,6 +26,10 @@ eureka:
   client:
     service-url:
       defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+    # Por defecto cada servicio actualiza su copia del registro cada 30 s, y el balanceador
+    # suma su propia caché de 35 s: un servicio recién levantado tardaba más de un minuto en
+    # ser visible. Con 5 s se ve enseguida, a cambio de consultar más seguido a Eureka.
+    registry-fetch-interval-seconds: 5
   instance:
     prefer-ip-address: true
 
