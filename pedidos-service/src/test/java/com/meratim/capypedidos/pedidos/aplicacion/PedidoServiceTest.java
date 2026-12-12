@@ -4,8 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.meratim.capypedidos.pedidos.aplicacion.eventos.EventoDePedido;
+import com.meratim.capypedidos.pedidos.aplicacion.eventos.PedidoConfirmado;
 import com.meratim.capypedidos.pedidos.aplicacion.eventos.PedidoCreado;
+import com.meratim.capypedidos.pedidos.aplicacion.eventos.PedidoRechazado;
+import com.meratim.capypedidos.pedidos.dominio.EstadoPedido;
 import com.meratim.capypedidos.pedidos.dominio.Pedido;
+import com.meratim.capypedidos.pedidos.dominio.PedidoNoEncontradoException;
 import com.meratim.capypedidos.pedidos.dominio.PedidoRepositorio;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -95,6 +99,57 @@ class PedidoServiceTest {
         assertThat(catalogo.consultas).isZero();
     }
 
+    @Test
+    void confirmaElPedidoCuandoElCatalogoReservaYAvisa() {
+        var pedido = pedidoPendiente();
+
+        servicio.confirmar(pedido.id());
+
+        assertThat(repositorio.pedidos.get(pedido.id()).estado()).isEqualTo(EstadoPedido.CONFIRMADO);
+        assertThat(eventos).singleElement().isInstanceOfSatisfying(PedidoConfirmado.class, evento -> {
+            assertThat(evento.pedidoId()).isEqualTo(pedido.id());
+            assertThat(evento.total()).isEqualByComparingTo("9001.00");
+        });
+    }
+
+    @Test
+    void rechazaElPedidoConElMotivoDelCatalogoYAvisa() {
+        var pedido = pedidoPendiente();
+
+        servicio.rechazar(pedido.id(), "Stock insuficiente de yerba");
+
+        var guardado = repositorio.pedidos.get(pedido.id());
+        assertThat(guardado.estado()).isEqualTo(EstadoPedido.RECHAZADO);
+        assertThat(guardado.motivoRechazo()).isEqualTo("Stock insuficiente de yerba");
+        assertThat(eventos).singleElement().isInstanceOfSatisfying(PedidoRechazado.class,
+                evento -> assertThat(evento.motivo()).isEqualTo("Stock insuficiente de yerba"));
+    }
+
+    @Test
+    void unaRespuestaRepetidaDelCatalogoNoCambiaNada() {
+        var pedido = pedidoPendiente();
+
+        servicio.confirmar(pedido.id());
+        servicio.confirmar(pedido.id());
+        servicio.rechazar(pedido.id(), "llegó tarde");
+
+        assertThat(repositorio.pedidos.get(pedido.id()).estado()).isEqualTo(EstadoPedido.CONFIRMADO);
+        assertThat(eventos).hasSize(1);
+    }
+
+    @Test
+    void fallaSiLaRespuestaEsDeUnPedidoQueNoExiste() {
+        assertThatThrownBy(() -> servicio.confirmar(UUID.randomUUID()))
+                .isInstanceOf(PedidoNoEncontradoException.class);
+    }
+
+    private Pedido pedidoPendiente() {
+        catalogo.agregar("yerba", "4500.50", 10);
+        var pedido = servicio.crear(List.of(new LineaSolicitada("yerba", 2)));
+        eventos.clear();
+        return pedido;
+    }
+
     private static class CatalogoEnMemoria implements Catalogo {
         private final Map<String, ProductoCatalogo> productos = new HashMap<>();
         private int consultas;
@@ -121,6 +176,11 @@ class PedidoServiceTest {
         public Pedido guardar(Pedido pedido) {
             pedidos.put(pedido.id(), pedido);
             return pedido;
+        }
+
+        @Override
+        public Pedido actualizar(Pedido pedido) {
+            return guardar(pedido);
         }
 
         @Override

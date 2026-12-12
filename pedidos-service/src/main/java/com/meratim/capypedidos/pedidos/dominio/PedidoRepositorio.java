@@ -9,6 +9,9 @@ public interface PedidoRepositorio {
 
     Pedido guardar(Pedido pedido);
 
+    /** Guarda el nuevo estado de un pedido que ya existe. */
+    Pedido actualizar(Pedido pedido);
+
     Optional<Pedido> buscarPorId(UUID id);
 
     List<Pedido> listar();

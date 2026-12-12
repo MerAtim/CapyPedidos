@@ -1,23 +1,33 @@
 package com.meratim.capypedidos.pedidos.aplicacion;
 
+import com.meratim.capypedidos.pedidos.aplicacion.eventos.EventoDePedido;
+import com.meratim.capypedidos.pedidos.aplicacion.eventos.PedidoConfirmado;
 import com.meratim.capypedidos.pedidos.aplicacion.eventos.PedidoCreado;
+import com.meratim.capypedidos.pedidos.aplicacion.eventos.PedidoRechazado;
 import com.meratim.capypedidos.pedidos.dominio.ItemPedido;
 import com.meratim.capypedidos.pedidos.dominio.Pedido;
 import com.meratim.capypedidos.pedidos.dominio.PedidoNoEncontradoException;
 import com.meratim.capypedidos.pedidos.dominio.PedidoRepositorio;
 import java.time.Clock;
+import java.time.Instant;
+import java.util.function.BiFunction;
+import java.util.function.UnaryOperator;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeSet;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionOperations;
 
 /** Casos de uso de los pedidos. */
 @Service
 public class PedidoService {
+
+    private static final Logger log = LoggerFactory.getLogger(PedidoService.class);
 
     private final PedidoRepositorio repositorio;
     private final Catalogo catalogo;
@@ -71,6 +81,33 @@ public class PedidoService {
             var guardado = repositorio.guardar(pedido);
             eventos.registrar(PedidoCreado.de(guardado));
             return guardado;
+        });
+    }
+
+    /** El catálogo reservó el stock: el pedido se confirma. */
+    public void confirmar(UUID id) {
+        resolver(id, Pedido::confirmar, PedidoConfirmado::de);
+    }
+
+    /** El catálogo no pudo reservar el stock: el pedido se rechaza con su motivo. */
+    public void rechazar(UUID id, String motivo) {
+        resolver(id, pedido -> pedido.rechazar(motivo), PedidoRechazado::de);
+    }
+
+    /**
+     * Aplica la respuesta del catálogo. Si el pedido ya no está pendiente, la respuesta es un
+     * evento repetido (Kafka entrega al menos una vez) y se ignora: así es idempotente.
+     */
+    private void resolver(UUID id, UnaryOperator<Pedido> transicion,
+            BiFunction<Pedido, Instant, EventoDePedido> evento) {
+        transaccion.executeWithoutResult(estado -> {
+            var pedido = obtener(id);
+            if (!pedido.estaPendiente()) {
+                log.info("El pedido {} ya estaba {}; se ignora la respuesta repetida", id, pedido.estado());
+                return;
+            }
+            var resuelto = repositorio.actualizar(transicion.apply(pedido));
+            eventos.registrar(evento.apply(resuelto, reloj.instant()));
         });
     }
 

@@ -68,4 +68,37 @@ class PedidoTest {
         assertThatThrownBy(() -> pedido.items().add(item("p2", 1, "10.00")))
                 .isInstanceOf(UnsupportedOperationException.class);
     }
+
+    @Test
+    void unPedidoPendienteSePuedeConfirmar() {
+        var pedido = Pedido.nuevo(List.of(item("p1", 1, "10.00")), AHORA).confirmar();
+
+        assertThat(pedido.estado()).isEqualTo(EstadoPedido.CONFIRMADO);
+        assertThat(pedido.motivoRechazo()).isNull();
+    }
+
+    @Test
+    void alRechazarloGuardaElMotivo() {
+        var pedido = Pedido.nuevo(List.of(item("p1", 1, "10.00")), AHORA).rechazar("Sin stock de p1");
+
+        assertThat(pedido.estado()).isEqualTo(EstadoPedido.RECHAZADO);
+        assertThat(pedido.motivoRechazo()).isEqualTo("Sin stock de p1");
+    }
+
+    @Test
+    void unRechazoSinMotivoNoEsValido() {
+        var pedido = Pedido.nuevo(List.of(item("p1", 1, "10.00")), AHORA);
+
+        assertThatThrownBy(() -> pedido.rechazar(" ")).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void unPedidoYaResueltoNoCambiaDeEstado() {
+        var confirmado = Pedido.nuevo(List.of(item("p1", 1, "10.00")), AHORA).confirmar();
+
+        assertThatThrownBy(() -> confirmado.rechazar("tarde"))
+                .isInstanceOf(TransicionInvalidaException.class)
+                .hasMessageContaining("está CONFIRMADO");
+        assertThatThrownBy(confirmado::confirmar).isInstanceOf(TransicionInvalidaException.class);
+    }
 }

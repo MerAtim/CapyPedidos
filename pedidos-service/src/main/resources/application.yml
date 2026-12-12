@@ -17,6 +17,9 @@ spring:
       enabled: true
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9092}
+    consumer:
+      group-id: pedidos-service
+      auto-offset-reset: earliest
     producer:
       # Confirmación de todas las réplicas, y el productor idempotente evita duplicados por reintentos.
       acks: all
@@ -37,6 +40,7 @@ spring:
 capypedidos:
   topicos:
     pedidos: pedidos.eventos
+    catalogo: catalogo.eventos
   outbox:
     intervalo-ms: 500
 

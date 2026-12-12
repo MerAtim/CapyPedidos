@@ -14,6 +14,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Table;
 import jakarta.persistence.Transient;
+import jakarta.persistence.Version;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -35,6 +36,12 @@ class PedidoEntidad implements Persistable<UUID> {
     @Column(name = "creado_en", nullable = false)
     private Instant creadoEn;
 
+    @Column(name = "motivo_rechazo", length = 1000)
+    private String motivoRechazo;
+
+    @Version
+    private long version;
+
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "items_pedido", joinColumns = @JoinColumn(name = "pedido_id"))
     private List<ItemPedidoEmbebido> items = new ArrayList<>();
@@ -51,6 +58,7 @@ class PedidoEntidad implements Persistable<UUID> {
         entidad.id = pedido.id();
         entidad.estado = pedido.estado();
         entidad.creadoEn = pedido.creadoEn();
+        entidad.motivoRechazo = pedido.motivoRechazo();
         entidad.items = new ArrayList<>(pedido.items().stream()
                 .map(i -> new ItemPedidoEmbebido(i.productoId(), i.cantidad(), i.precioUnitario()))
                 .toList());
@@ -58,9 +66,16 @@ class PedidoEntidad implements Persistable<UUID> {
         return entidad;
     }
 
+    /** Los ítems y la fecha no cambian nunca; lo que cambia de un pedido es su estado. */
+    void actualizarEstado(Pedido pedido) {
+        this.estado = pedido.estado();
+        this.motivoRechazo = pedido.motivoRechazo();
+    }
+
     Pedido aDominio() {
         return new Pedido(id, estado, creadoEn,
-                items.stream().map(i -> new ItemPedido(i.productoId(), i.cantidad(), i.precioUnitario())).toList());
+                items.stream().map(i -> new ItemPedido(i.productoId(), i.cantidad(), i.precioUnitario())).toList(),
+                motivoRechazo);
     }
 
     @Override
