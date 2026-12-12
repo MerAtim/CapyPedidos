@@ -2,12 +2,19 @@ package com.meratim.capypedidos.pedidos.api;
 
 import com.meratim.capypedidos.pedidos.dominio.EstadoPedido;
 import com.meratim.capypedidos.pedidos.dominio.Pedido;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-record PedidoResponse(UUID id, EstadoPedido estado, String motivoRechazo, Instant creadoEn, BigDecimal total,
+record PedidoResponse(UUID id, EstadoPedido estado,
+        @Schema(description = "Solo si el pedido fue rechazado",
+                example = "Stock insuficiente de Yerba: se pidieron 3 y hay 1")
+        String motivoRechazo,
+        Instant creadoEn,
+        @Schema(description = "Suma de los subtotales, con el precio del momento del pedido", example = "9001.00")
+        BigDecimal total,
         List<Item> items) {
 
     record Item(String productoId, int cantidad, BigDecimal precioUnitario, BigDecimal subtotal) {
