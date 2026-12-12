@@ -1,5 +1,6 @@
 package com.meratim.capypedidos.pedidos.dominio;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
@@ -25,6 +26,10 @@ public record Pedido(UUID id, EstadoPedido estado, Instant creadoEn, List<ItemPe
             }
         }
         items = List.copyOf(items);
+    }
+
+    public BigDecimal total() {
+        return items.stream().map(ItemPedido::subtotal).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     public static Pedido nuevo(List<ItemPedido> items, Instant ahora) {

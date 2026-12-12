@@ -52,7 +52,7 @@ class PedidoEntidad implements Persistable<UUID> {
         entidad.estado = pedido.estado();
         entidad.creadoEn = pedido.creadoEn();
         entidad.items = new ArrayList<>(pedido.items().stream()
-                .map(i -> new ItemPedidoEmbebido(i.productoId(), i.cantidad()))
+                .map(i -> new ItemPedidoEmbebido(i.productoId(), i.cantidad(), i.precioUnitario()))
                 .toList());
         entidad.nuevo = true;
         return entidad;
@@ -60,7 +60,7 @@ class PedidoEntidad implements Persistable<UUID> {
 
     Pedido aDominio() {
         return new Pedido(id, estado, creadoEn,
-                items.stream().map(i -> new ItemPedido(i.productoId(), i.cantidad())).toList());
+                items.stream().map(i -> new ItemPedido(i.productoId(), i.cantidad(), i.precioUnitario())).toList());
     }
 
     @Override

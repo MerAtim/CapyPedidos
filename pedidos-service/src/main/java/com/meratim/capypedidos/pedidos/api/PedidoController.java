@@ -1,7 +1,7 @@
 package com.meratim.capypedidos.pedidos.api;
 
 import com.meratim.capypedidos.pedidos.aplicacion.PedidoService;
-import com.meratim.capypedidos.pedidos.dominio.ItemPedido;
+import com.meratim.capypedidos.pedidos.aplicacion.LineaSolicitada;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
@@ -26,10 +26,10 @@ class PedidoController {
 
     @PostMapping
     ResponseEntity<PedidoResponse> crear(@Valid @RequestBody CrearPedidoRequest solicitud, UriComponentsBuilder uri) {
-        var items = solicitud.items().stream()
-                .map(i -> new ItemPedido(i.productoId(), i.cantidad()))
+        var lineas = solicitud.items().stream()
+                .map(i -> new LineaSolicitada(i.productoId(), i.cantidad()))
                 .toList();
-        var pedido = pedidos.crear(items);
+        var pedido = pedidos.crear(lineas);
         var ubicacion = uri.path("/api/pedidos/{id}").buildAndExpand(pedido.id()).toUri();
         return ResponseEntity.created(ubicacion).body(PedidoResponse.desde(pedido));
     }

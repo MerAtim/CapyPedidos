@@ -3,6 +3,7 @@ package com.meratim.capypedidos.pedidos.dominio;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -11,13 +12,24 @@ class PedidoTest {
 
     private static final Instant AHORA = Instant.parse("2026-12-12T10:00:00Z");
 
+    private static ItemPedido item(String producto, int cantidad, String precio) {
+        return new ItemPedido(producto, cantidad, new BigDecimal(precio));
+    }
+
     @Test
     void unPedidoNuevoNacePendiente() {
-        var pedido = Pedido.nuevo(List.of(new ItemPedido("p1", 2)), AHORA);
+        var pedido = Pedido.nuevo(List.of(item("p1", 2, "10.00")), AHORA);
 
         assertThat(pedido.estado()).isEqualTo(EstadoPedido.PENDIENTE);
         assertThat(pedido.creadoEn()).isEqualTo(AHORA);
         assertThat(pedido.id()).isNotNull();
+    }
+
+    @Test
+    void elTotalEsLaSumaDeLosSubtotales() {
+        var pedido = Pedido.nuevo(List.of(item("p1", 3, "4500.50"), item("p2", 1, "1200.00")), AHORA);
+
+        assertThat(pedido.total()).isEqualByComparingTo("14701.50");
     }
 
     @Test
@@ -29,7 +41,7 @@ class PedidoTest {
 
     @Test
     void rechazaUnProductoRepetido() {
-        var items = List.of(new ItemPedido("p1", 1), new ItemPedido("p1", 3));
+        var items = List.of(item("p1", 1, "10.00"), item("p1", 3, "10.00"));
 
         assertThatThrownBy(() -> Pedido.nuevo(items, AHORA))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -38,15 +50,22 @@ class PedidoTest {
 
     @Test
     void rechazaUnaCantidadCeroONegativa() {
-        assertThatThrownBy(() -> new ItemPedido("p1", 0))
+        assertThatThrownBy(() -> item("p1", 0, "10.00"))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
-    void losItemsNoSePuedenModificarDesdeAfuera() {
-        var pedido = Pedido.nuevo(List.of(new ItemPedido("p1", 1)), AHORA);
+    void rechazaUnPrecioCeroONegativo() {
+        assertThatThrownBy(() -> item("p1", 1, "0"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("precio");
+    }
 
-        assertThatThrownBy(() -> pedido.items().add(new ItemPedido("p2", 1)))
+    @Test
+    void losItemsNoSePuedenModificarDesdeAfuera() {
+        var pedido = Pedido.nuevo(List.of(item("p1", 1, "10.00")), AHORA);
+
+        assertThatThrownBy(() -> pedido.items().add(item("p2", 1, "10.00")))
                 .isInstanceOf(UnsupportedOperationException.class);
     }
 }
