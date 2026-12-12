@@ -1,0 +1,33 @@
+server:
+  port: ${PORT:8080}
+
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            # lb:// le pide a Eureka una instancia del servicio y reparte la carga entre ellas.
+            - id: catalogo
+              uri: lb://catalogo-service
+              predicates:
+                - Path=/api/productos/**
+            - id: pedidos
+              uri: lb://pedidos-service
+              predicates:
+                - Path=/api/pedidos/**
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+  instance:
+    prefer-ip-address: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
