@@ -21,6 +21,29 @@ spring:
               uri: lb://pedidos-service
               predicates:
                 - Path=/api/pedidos/**
+            # La especificación OpenAPI de cada servicio, para el Swagger UI del gateway. No usa
+            # /v3/api-docs/<servicio> porque esa ruta la usa springdoc en el propio gateway.
+            - id: documentacion-catalogo
+              uri: lb://catalogo-service
+              predicates:
+                - Path=/docs/catalogo/v3/api-docs
+              filters:
+                - SetPath=/v3/api-docs
+            - id: documentacion-pedidos
+              uri: lb://pedidos-service
+              predicates:
+                - Path=/docs/pedidos/v3/api-docs
+              filters:
+                - SetPath=/v3/api-docs
+
+# Swagger UI en http://localhost:8080/swagger-ui.html, con un selector para cada servicio.
+springdoc:
+  swagger-ui:
+    urls:
+      - name: Catálogo
+        url: /docs/catalogo/v3/api-docs
+      - name: Pedidos
+        url: /docs/pedidos/v3/api-docs
 
 eureka:
   client:

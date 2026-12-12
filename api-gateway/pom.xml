@@ -29,6 +29,8 @@
 	<properties>
 		<java.version>21</java.version>
 		<jacoco.version>0.8.16</jacoco.version>
+		<springdoc.version>3.2.1</springdoc.version>
+		<wiremock.version>3.13.2</wiremock.version>
 		<spring-cloud.version>2026.0.0</spring-cloud.version>
 	</properties>
 	<dependencies>
@@ -44,6 +46,12 @@
 			<groupId>org.springframework.cloud</groupId>
 			<artifactId>spring-cloud-starter-netflix-eureka-client</artifactId>
 		</dependency>
+		<dependency>
+			<!-- Un solo Swagger UI que muestra la documentación de todos los servicios. -->
+			<groupId>org.springdoc</groupId>
+			<artifactId>springdoc-openapi-starter-webflux-ui</artifactId>
+			<version>${springdoc.version}</version>
+		</dependency>
 
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
@@ -53,6 +61,12 @@
 		<dependency>
 			<groupId>io.projectreactor</groupId>
 			<artifactId>reactor-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.wiremock</groupId>
+			<artifactId>wiremock-standalone</artifactId>
+			<version>${wiremock.version}</version>
 			<scope>test</scope>
 		</dependency>
 	</dependencies>
