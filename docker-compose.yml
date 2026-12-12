@@ -1,0 +1,86 @@
+# Levanta todo el sistema: bases de datos, registro de servicios, gateway y microservicios.
+# Solo se publican el gateway (8080) y el panel de Eureka (8761): a los servicios se entra por el gateway.
+
+x-salud-actuator: &salud-actuator
+  interval: 10s
+  timeout: 5s
+  retries: 12
+  start_period: 30s
+
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: pedidos
+      POSTGRES_USER: capypedidos
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-capypedidos}
+    volumes:
+      - pedidos-datos:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U capypedidos -d pedidos"]
+      interval: 5s
+      retries: 10
+
+  mongo:
+    image: mongo:8
+    volumes:
+      - catalogo-datos:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      retries: 10
+
+  discovery-service:
+    build: ./discovery-service
+    ports:
+      - "8761:8761"
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8761/actuator/health"]
+      <<: *salud-actuator
+
+  catalogo-service:
+    build: ./catalogo-service
+    environment:
+      MONGODB_URI: mongodb://mongo:27017/catalogo
+      EUREKA_URL: http://discovery-service:8761/eureka
+    depends_on:
+      mongo:
+        condition: service_healthy
+      discovery-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8081/actuator/health"]
+      <<: *salud-actuator
+
+  pedidos-service:
+    build: ./pedidos-service
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/pedidos
+      DB_USER: capypedidos
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-capypedidos}
+      EUREKA_URL: http://discovery-service:8761/eureka
+    depends_on:
+      postgres:
+        condition: service_healthy
+      discovery-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8082/actuator/health"]
+      <<: *salud-actuator
+
+  api-gateway:
+    build: ./api-gateway
+    ports:
+      - "8080:8080"
+    environment:
+      EUREKA_URL: http://discovery-service:8761/eureka
+    depends_on:
+      discovery-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8080/actuator/health"]
+      <<: *salud-actuator
+
+volumes:
+  pedidos-datos:
+  catalogo-datos:
