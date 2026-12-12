@@ -89,8 +89,11 @@ services:
       DB_USER: capypedidos
       DB_PASSWORD: ${POSTGRES_PASSWORD:-capypedidos}
       EUREKA_URL: http://discovery-service:8761/eureka
+      KAFKA_BOOTSTRAP: kafka:9092
     depends_on:
       postgres:
+        condition: service_healthy
+      kafka:
         condition: service_healthy
       discovery-service:
         condition: service_healthy

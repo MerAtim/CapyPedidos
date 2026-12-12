@@ -3,6 +3,8 @@ package com.meratim.capypedidos.pedidos.aplicacion;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.meratim.capypedidos.pedidos.aplicacion.eventos.EventoDePedido;
+import com.meratim.capypedidos.pedidos.aplicacion.eventos.PedidoCreado;
 import com.meratim.capypedidos.pedidos.dominio.Pedido;
 import com.meratim.capypedidos.pedidos.dominio.PedidoRepositorio;
 import java.math.BigDecimal;
@@ -17,13 +19,16 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.springframework.transaction.support.TransactionOperations;
 
 /** El caso de uso con dobles en memoria: sin Spring, sin red y sin base de datos. */
 class PedidoServiceTest {
 
     private final CatalogoEnMemoria catalogo = new CatalogoEnMemoria();
     private final RepositorioEnMemoria repositorio = new RepositorioEnMemoria();
-    private final PedidoService servicio = new PedidoService(repositorio, catalogo,
+    private final List<EventoDePedido> eventos = new ArrayList<>();
+    private final PedidoService servicio = new PedidoService(repositorio, catalogo, eventos::add,
+            TransactionOperations.withoutTransaction(),
             Clock.fixed(Instant.parse("2026-12-12T10:00:00Z"), ZoneOffset.UTC));
 
     @Test
@@ -38,6 +43,18 @@ class PedidoServiceTest {
                 .containsExactly(new BigDecimal("4500.50"), new BigDecimal("1200.00"));
         assertThat(repositorio.pedidos).containsKey(pedido.id());
         assertThat(catalogo.consultas).isEqualTo(1);
+    }
+
+    @Test
+    void avisaQueSeCreoElPedidoConSusItems() {
+        catalogo.agregar("yerba", "4500.50", 10);
+
+        var pedido = servicio.crear(List.of(new LineaSolicitada("yerba", 2)));
+
+        assertThat(eventos).singleElement().isInstanceOfSatisfying(PedidoCreado.class, evento -> {
+            assertThat(evento.pedidoId()).isEqualTo(pedido.id());
+            assertThat(evento.items()).containsExactly(new PedidoCreado.Item("yerba", 2));
+        });
     }
 
     @Test
@@ -59,6 +76,7 @@ class PedidoServiceTest {
                 .isInstanceOf(StockInsuficienteException.class)
                 .hasMessageContaining("se pidieron 2 y hay 1");
         assertThat(repositorio.pedidos).isEmpty();
+        assertThat(eventos).isEmpty();
     }
 
     @Test

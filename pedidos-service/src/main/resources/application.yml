@@ -15,6 +15,13 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9092}
+    producer:
+      # Confirmación de todas las réplicas, y el productor idempotente evita duplicados por reintentos.
+      acks: all
+      properties:
+        enable.idempotence: true
   cloud:
     loadbalancer:
       cache:
@@ -26,6 +33,12 @@ spring:
             # Un catálogo lento no puede colgar a pedidos: se corta y cuenta como falla.
             connect-timeout: 1000
             read-timeout: 2000
+
+capypedidos:
+  topicos:
+    pedidos: pedidos.eventos
+  outbox:
+    intervalo-ms: 500
 
 resilience4j:
   circuitbreaker:
