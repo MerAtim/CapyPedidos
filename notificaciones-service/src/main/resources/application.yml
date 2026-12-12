@@ -5,6 +5,9 @@ spring:
   application:
     name: notificaciones-service
   kafka:
+    # Kafka lleva la traza en los encabezados del mensaje: el consumidor continúa la del productor.
+    listener:
+      observation-enabled: true
     bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9092}
     consumer:
       group-id: notificaciones-service
@@ -15,6 +18,13 @@ capypedidos:
     pedidos: pedidos.eventos
 
 management:
+  tracing:
+    # En desarrollo se registran todas las trazas; en producción se muestrearía una parte.
+    sampling:
+      probability: 1.0
+    export:
+      zipkin:
+        endpoint: ${ZIPKIN_URL:http://localhost:9411/api/v2/spans}
   endpoints:
     web:
       exposure:

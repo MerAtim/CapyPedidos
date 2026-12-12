@@ -1,5 +1,5 @@
 # Levanta todo el sistema: bases de datos, registro de servicios, gateway y microservicios.
-# Solo se publican el gateway (8080) y el panel de Eureka (8761): a los servicios se entra por el gateway.
+# Solo se publican el gateway (8080), el panel de Eureka (8761) y Zipkin (9411): a los servicios se entra por el gateway.
 
 x-salud-actuator: &salud-actuator
   interval: 10s
@@ -63,6 +63,12 @@ services:
       timeout: 10s
       retries: 20
 
+  # Recibe los spans de cada servicio y arma la traza completa de un pedido: http://localhost:9411
+  zipkin:
+    image: openzipkin/zipkin:3
+    ports:
+      - "9411:9411"
+
   discovery-service:
     build: ./discovery-service
     ports:
@@ -77,6 +83,7 @@ services:
       MONGODB_URI: mongodb://mongo:27017/catalogo?replicaSet=rs0
       EUREKA_URL: http://discovery-service:8761/eureka
       KAFKA_BOOTSTRAP: kafka:9092
+      ZIPKIN_URL: http://zipkin:9411/api/v2/spans
     depends_on:
       mongo:
         condition: service_healthy
@@ -96,6 +103,7 @@ services:
       DB_PASSWORD: ${POSTGRES_PASSWORD:-capypedidos}
       EUREKA_URL: http://discovery-service:8761/eureka
       KAFKA_BOOTSTRAP: kafka:9092
+      ZIPKIN_URL: http://zipkin:9411/api/v2/spans
     depends_on:
       postgres:
         condition: service_healthy
@@ -111,6 +119,7 @@ services:
     build: ./notificaciones-service
     environment:
       KAFKA_BOOTSTRAP: kafka:9092
+      ZIPKIN_URL: http://zipkin:9411/api/v2/spans
     depends_on:
       kafka:
         condition: service_healthy
@@ -124,6 +133,7 @@ services:
       - "8080:8080"
     environment:
       EUREKA_URL: http://discovery-service:8761/eureka
+      ZIPKIN_URL: http://zipkin:9411/api/v2/spans
     depends_on:
       discovery-service:
         condition: service_healthy

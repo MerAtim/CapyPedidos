@@ -34,6 +34,11 @@
 	</properties>
 	<dependencies>
 		<dependency>
+			<!-- Micrometer Tracing con Brave: cada request y cada mensaje genera spans que van a Zipkin. -->
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-zipkin</artifactId>
+		</dependency>
+		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-actuator</artifactId>
 		</dependency>
@@ -107,6 +112,12 @@
 		<dependency>
 			<groupId>org.testcontainers</groupId>
 			<artifactId>testcontainers-kafka</artifactId>
+			<scope>test</scope>
+		</dependency>
+			<dependency>
+			<!-- En los tests las trazas se generan pero no se envían a Zipkin. -->
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-zipkin-test</artifactId>
 			<scope>test</scope>
 		</dependency>
 	</dependencies>
