@@ -161,6 +161,7 @@ La tienda está hecha con **Angular 22 y Angular Material**, la implementación 
 * **La saga, en vivo:** el pedido se crea pendiente y la reserva de stock pasa después, por Kafka. "Mis pedidos" vuelve a consultar mientras quede alguno pendiente, y se ve cómo pasa a confirmado, o a rechazado con el motivo, sin recargar la página.
 * **Lo que muestra depende del rol:** un administrador ve los pedidos de todos y puede dar de alta productos.
 * **Modo oscuro:** claro, oscuro o el del sistema, desde un botón de la barra. Material 3 trae los dos juegos de colores, así que cambiar de modo es cambiar el `color-scheme` de la página.
+* **Cuenta propia en un paso:** el login permite registrarse o entrar con GitHub, Google o Microsoft (ver [cómo prenderlos](#crear-una-cuenta-o-entrar-con-github-google-o-microsoft)).
 * **El login también es Material:** Keycloak usa un tema propio ([`keycloak/temas/capypedidos`](keycloak/temas/capypedidos)) con los mismos colores, tipografía y formas que la tienda, y respeta el modo elegido: la tienda lo guarda en una cookie de `localhost`, que también le llega a Keycloak en el puerto 8180.
 * **Errores claros:** si no alcanza el stock o el catálogo no responde, la app muestra el detalle que manda el servicio en formato Problem Details.
 * **Un solo origen:** nginx sirve la app y le pasa `/api` al gateway, así que el navegador nunca hace un request a otro dominio y no hace falta configurar CORS. nginx resuelve el nombre del gateway en cada pedido, para no quedarse con una IP vieja si el contenedor se recrea: el mismo problema que tuvo el gateway con Keycloak.
@@ -200,6 +201,18 @@ Usuarios de prueba del realm `capypedidos` (la contraseña es igual al usuario):
 | `bruno` | `CLIENTE` |
 | `admin` | `ADMIN` y `CLIENTE` |
 
+### Crear una cuenta o entrar con GitHub, Google o Microsoft
+
+En la pantalla de login, **Registrarse** crea una cuenta nueva, que entra con el rol `CLIENTE`. Las cuentas viven en Keycloak dentro del contenedor: se pierden si se recrea.
+
+Entrar con GitHub, Google o Microsoft necesita una app OAuth registrada en cada proveedor, con su `client_id` y su secreto. Vienen apagados; para prender uno:
+
+1. Copiá [`.env.example`](.env.example) como `.env`. El `.env` no se sube al repositorio.
+2. Registrá la app en el proveedor con la URL de vuelta que indica el archivo, por ejemplo `http://localhost:8180/realms/capypedidos/broker/github/endpoint`.
+3. Completá el id y el secreto, poné `GITHUB_HABILITADO=true` (o el que corresponda) y recreá Keycloak: `docker compose up -d --force-recreate keycloak`.
+
+El botón aparece solo en los proveedores habilitados. Quien entra por primera vez con uno de ellos queda registrado como `CLIENTE`, igual que con el formulario. Keycloak toma los valores del `.env` al importar el realm: el archivo del realm tiene marcadores como `${GITHUB_CLIENT_ID}`, nunca las claves.
+
 Si ya lo habías levantado antes de la fase 7, recreá Keycloak para que importe el realm con la dirección y el tema de la tienda: `docker compose up -d --force-recreate keycloak`.
 
 Las contraseñas del `docker-compose.yml` y del realm son solo para desarrollo local. Para cambiar las de PostgreSQL y de la consola de Keycloak, definí `POSTGRES_PASSWORD` y `KEYCLOAK_ADMIN_PASSWORD` en un archivo `.env`.
@@ -212,7 +225,7 @@ En http://localhost:8080/swagger-ui.html elegí la API en el selector de arriba 
 
 Se abre el login de Keycloak. Entrá con `clara` / `clara`:
 
-![Login de Keycloak del realm CapyPedidos](docs/keycloak-login.png)
+![Login de Keycloak con el tema de Material, con GitHub, Google y Microsoft habilitados](docs/keycloak-login.png)
 
 Desde ahí, "Try it out" llama a la API con tu token. Por ejemplo, después de crear un pedido, "Listar pedidos" muestra solo los de Clara, ya confirmados por la saga:
 
