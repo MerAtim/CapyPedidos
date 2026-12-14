@@ -1,9 +1,12 @@
 package com.meratim.capypedidos.catalogo.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 
 import com.meratim.capypedidos.catalogo.TestcontainersConfiguration;
 import com.jayway.jsonpath.JsonPath;
+import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -12,6 +15,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 /** Prueba la API de punta a punta contra un MongoDB real en un contenedor. */
 @SpringBootTest(properties = "eureka.client.enabled=false")
@@ -22,9 +26,17 @@ class ProductoApiTest {
     @Autowired
     MockMvcTester mvc;
 
+    private static final RequestPostProcessor ADMIN = como("id-del-admin", "ADMIN");
+
+    /** Un token como los de Keycloak: el usuario en {@code sub} y los roles en {@code realm_access}. */
+    private static RequestPostProcessor como(String usuario, String... roles) {
+        return jwt().jwt(token -> token.subject(usuario).claim("realm_access", Map.of("roles", List.of(roles))))
+                .authorities(new RolesDeKeycloak());
+    }
+
     @Test
     void creaUnProductoYLoDevuelvePorSuId() throws Exception {
-        var creado = mvc.post().uri("/api/productos")
+        var creado = mvc.post().uri("/api/productos").with(ADMIN)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"nombre": "Yerba mate", "descripcion": "1 kg", "precio": 4500.50, "stock": 12}
@@ -52,7 +64,7 @@ class ProductoApiTest {
     }
 
     private String crearProducto(String nombre, String precio) throws Exception {
-        var respuesta = mvc.post().uri("/api/productos")
+        var respuesta = mvc.post().uri("/api/productos").with(ADMIN)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"nombre": "%s", "precio": %s, "stock": 5}
@@ -71,11 +83,31 @@ class ProductoApiTest {
 
     @Test
     void responde400SiFaltanDatos() {
-        assertThat(mvc.post().uri("/api/productos")
+        assertThat(mvc.post().uri("/api/productos").with(ADMIN)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"nombre": "", "precio": -1}
                         """))
                 .hasStatus(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    void consultarElCatalogoNoRequiereIniciarSesion() {
+        assertThat(mvc.get().uri("/api/productos")).hasStatusOk();
+    }
+
+    @Test
+    void crearUnProductoSinTokenResponde401() {
+        assertThat(mvc.post().uri("/api/productos").contentType(MediaType.APPLICATION_JSON).content("""
+                {"nombre": "Mate", "precio": 15000, "stock": 1}
+                """)).hasStatus(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
+    void unClienteNoPuedeCrearProductos() {
+        assertThat(mvc.post().uri("/api/productos").with(como("id-de-clara", "CLIENTE"))
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"nombre": "Mate", "precio": 15000, "stock": 1}
+                        """)).hasStatus(HttpStatus.FORBIDDEN);
     }
 }

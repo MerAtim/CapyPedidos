@@ -4,6 +4,14 @@ server:
 spring:
   application:
     name: catalogo-service
+  # Los tokens los emite Keycloak. El issuer es la URL pública del realm, la que figura en el
+  # token; las claves para verificar la firma se piden por la red interna (en Docker, keycloak:8080).
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER:http://localhost:8180/realms/capypedidos}
+          jwk-set-uri: ${KEYCLOAK_JWKS:http://localhost:8180/realms/capypedidos/protocol/openid-connect/certs}
   mongodb:
     uri: ${MONGODB_URI:mongodb://localhost:27017/catalogo}
   data:

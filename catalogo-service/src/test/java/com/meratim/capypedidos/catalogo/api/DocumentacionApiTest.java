@@ -27,6 +27,9 @@ class DocumentacionApiTest {
         especificacion.extractingPath("$.servers[0].url").isEqualTo("/");
         especificacion.extractingPath("$.paths['/api/productos'].post.responses").asMap().containsKeys("201", "400");
         especificacion.extractingPath("$.paths['/api/productos/{id}'].get.responses").asMap().containsKeys("200", "404");
+        especificacion.extractingPath("$.paths['/api/productos'].post.security[0]").asMap().containsKey("keycloak");
+        especificacion.extractingPath("$.paths['/api/productos'].post.responses").asMap().containsKeys("401", "403");
+        especificacion.extractingPath("$.paths['/api/productos'].get").asMap().doesNotContainKey("security");
     }
 
     @Test

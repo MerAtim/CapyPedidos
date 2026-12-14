@@ -6,6 +6,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -32,7 +33,11 @@ class ProductoController {
         this.catalogo = catalogo;
     }
 
-    @Operation(summary = "Crear un producto", description = "Devuelve el producto creado y su URL en Location.")
+    @Operation(summary = "Crear un producto", description = "Solo para administradores. Devuelve el producto "
+            + "creado y su URL en Location.")
+    @SecurityRequirement(name = OpenApiConfig.KEYCLOAK)
+    @ApiResponse(responseCode = "401", description = "Falta el token o no es válido", content = @Content)
+    @ApiResponse(responseCode = "403", description = "El usuario no es administrador", content = @Content)
     @ApiResponse(responseCode = "201", description = "Producto creado")
     @ApiResponse(responseCode = "400", description = "Datos inválidos: nombre vacío, precio no positivo o con más "
             + "de dos decimales, stock negativo",
