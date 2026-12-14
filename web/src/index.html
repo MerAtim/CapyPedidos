@@ -28,8 +28,45 @@
           document.documentElement.style.colorScheme = tema[1] === 'oscuro' ? 'dark' : 'light';
       })();
     </script>
+    <style>
+      .arranque {
+        display: grid;
+        place-content: center;
+        gap: 16px;
+        min-height: 100vh;
+        font-family: Roboto, sans-serif;
+        background: light-dark(#faf9fd, #121316);
+      }
+      .arranque__marca {
+        font-size: 22px;
+        color: light-dark(#005cbb, #abc7ff);
+      }
+      .arranque__barra {
+        height: 4px;
+        border-radius: 2px;
+        background: linear-gradient(90deg, transparent, light-dark(#005cbb, #abc7ff), transparent) 0
+          0 / 50% 100% no-repeat light-dark(#d7e3ff, #00458f);
+        animation: arranque 1.2s ease-in-out infinite;
+      }
+      @keyframes arranque {
+        to {
+          background-position: 200% 0;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .arranque__barra {
+          animation: none;
+        }
+      }
+    </style>
   </head>
   <body>
-    <app-root></app-root>
+    <!-- Se ve mientras la app pregunta a Keycloak si hay una sesión abierta; Angular lo reemplaza. -->
+    <app-root>
+      <div class="arranque" role="status">
+        <span class="arranque__marca">CapyPedidos</span>
+        <span class="arranque__barra"></span>
+      </div>
+    </app-root>
   </body>
 </html>
