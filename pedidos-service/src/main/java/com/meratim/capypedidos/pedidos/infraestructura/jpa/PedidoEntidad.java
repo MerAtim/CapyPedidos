@@ -29,6 +29,9 @@ class PedidoEntidad implements Persistable<UUID> {
     @Id
     private UUID id;
 
+    @Column(name = "cliente_id", nullable = false, length = 100)
+    private String clienteId;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private EstadoPedido estado;
@@ -56,6 +59,7 @@ class PedidoEntidad implements Persistable<UUID> {
     static PedidoEntidad nueva(Pedido pedido) {
         var entidad = new PedidoEntidad();
         entidad.id = pedido.id();
+        entidad.clienteId = pedido.clienteId();
         entidad.estado = pedido.estado();
         entidad.creadoEn = pedido.creadoEn();
         entidad.motivoRechazo = pedido.motivoRechazo();
@@ -73,7 +77,7 @@ class PedidoEntidad implements Persistable<UUID> {
     }
 
     Pedido aDominio() {
-        return new Pedido(id, estado, creadoEn,
+        return new Pedido(id, clienteId, estado, creadoEn,
                 items.stream().map(i -> new ItemPedido(i.productoId(), i.cantidad(), i.precioUnitario())).toList(),
                 motivoRechazo);
     }

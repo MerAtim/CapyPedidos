@@ -3,6 +3,7 @@ package com.meratim.capypedidos.pedidos.infraestructura.outbox;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.BDDMockito.given;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 
 import com.jayway.jsonpath.JsonPath;
 import com.meratim.capypedidos.pedidos.TestcontainersConfiguration;
@@ -26,8 +27,10 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.kafka.core.ConsumerFactory;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 /**
  * De punta a punta: el pedido entra por la API, pasa por el outbox y llega a Kafka.
@@ -56,12 +59,15 @@ class PublicacionDeEventosTest {
     @MockitoBean
     Catalogo catalogo;
 
+    private static final RequestPostProcessor CLARA = jwt().jwt(token -> token.subject("id-de-clara"))
+            .authorities(new SimpleGrantedAuthority("ROLE_CLIENTE"));
+
     @Test
     void alCrearUnPedidoPublicaPedidoCreadoEnKafka() throws Exception {
         given(catalogo.buscar(anyCollection()))
                 .willReturn(List.of(new ProductoCatalogo("yerba", "Yerba", new BigDecimal("4500.50"), 10)));
 
-        var respuesta = mvc.post().uri("/api/pedidos").contentType(MediaType.APPLICATION_JSON)
+        var respuesta = mvc.post().uri("/api/pedidos").with(CLARA).contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"items": [{"productoId": "yerba", "cantidad": 2}]}
                         """)
@@ -84,7 +90,7 @@ class PublicacionDeEventosTest {
                 .willReturn(List.of(new ProductoCatalogo("mate", "Mate", new BigDecimal("15000.00"), 3)));
         var trazaId = "4bf92f3577b34da6a3ce929d0e0e4736";
 
-        var respuesta = mvc.post().uri("/api/pedidos").contentType(MediaType.APPLICATION_JSON)
+        var respuesta = mvc.post().uri("/api/pedidos").with(CLARA).contentType(MediaType.APPLICATION_JSON)
                 .header("traceparent", "00-" + trazaId + "-00f067aa0ba902b7-01")
                 .content("""
                         {"items": [{"productoId": "mate", "cantidad": 1}]}

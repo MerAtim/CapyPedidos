@@ -3,6 +3,7 @@ package com.meratim.capypedidos.pedidos.api;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.BDDMockito.given;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 
 import com.jayway.jsonpath.JsonPath;
 import com.meratim.capypedidos.pedidos.TestcontainersConfiguration;
@@ -11,6 +12,7 @@ import com.meratim.capypedidos.pedidos.aplicacion.CatalogoNoDisponibleException;
 import com.meratim.capypedidos.pedidos.aplicacion.ProductoCatalogo;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,11 +22,15 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
 /**
  * Prueba la API contra un PostgreSQL real, con las migraciones de Flyway. El catálogo se
  * reemplaza por un doble: cómo se le habla por HTTP se prueba en CatalogoHttpTest.
+ *
+ * <p>Los usuarios se simulan con tokens JWT que tienen los roles donde los pone Keycloak, así que
+ * también se prueba cómo se leen esos roles. Que el token esté bien firmado lo verifica Spring.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -37,6 +43,16 @@ class PedidoApiTest {
     @MockitoBean
     Catalogo catalogo;
 
+    private static final RequestPostProcessor CLARA = como("id-de-clara", "CLIENTE");
+    private static final RequestPostProcessor OTRO = como("id-de-otro", "CLIENTE");
+    private static final RequestPostProcessor ADMIN = como("id-del-admin", "ADMIN");
+
+    /** Un token como los de Keycloak: el usuario en {@code sub} y los roles en {@code realm_access}. */
+    private static RequestPostProcessor como(String usuario, String... roles) {
+        return jwt().jwt(token -> token.subject(usuario).claim("realm_access", Map.of("roles", List.of(roles))))
+                .authorities(new RolesDeKeycloak());
+    }
+
     private void enCatalogo(ProductoCatalogo... productos) {
         given(catalogo.buscar(anyCollection())).willReturn(List.of(productos));
     }
@@ -46,7 +62,7 @@ class PedidoApiTest {
     }
 
     private MockMvcTester.MockMvcRequestBuilder pedir(String json) {
-        return mvc.post().uri("/api/pedidos").contentType(MediaType.APPLICATION_JSON).content(json);
+        return mvc.post().uri("/api/pedidos").with(CLARA).contentType(MediaType.APPLICATION_JSON).content(json);
     }
 
     @Test
@@ -60,7 +76,7 @@ class PedidoApiTest {
         assertThat(creado).hasStatus(HttpStatus.CREATED).containsHeader("Location");
         String id = JsonPath.read(creado.getResponse().getContentAsString(), "$.id");
 
-        var obtenido = mvc.get().uri("/api/pedidos/{id}", id).exchange();
+        var obtenido = mvc.get().uri("/api/pedidos/{id}", id).with(CLARA).exchange();
         assertThat(obtenido).hasStatusOk().bodyJson().extractingPath("$.estado").isEqualTo("PENDIENTE");
         assertThat(obtenido).bodyJson().extractingPath("$.total").isEqualTo(10201.00);
         assertThat(obtenido).bodyJson().extractingPath("$.items[0].precioUnitario").isEqualTo(4500.50);
@@ -118,7 +134,7 @@ class PedidoApiTest {
 
     @Test
     void responde404SiElPedidoNoExiste() {
-        assertThat(mvc.get().uri("/api/pedidos/{id}", UUID.randomUUID()))
+        assertThat(mvc.get().uri("/api/pedidos/{id}", UUID.randomUUID()).with(CLARA))
                 .hasStatus(HttpStatus.NOT_FOUND);
     }
 
@@ -130,11 +146,11 @@ class PedidoApiTest {
                 """).exchange();
         String id = JsonPath.read(creado.getResponse().getContentAsString(), "$.id");
 
-        assertThat(mvc.post().uri("/api/pedidos/{id}/cancelacion", id))
+        assertThat(mvc.post().uri("/api/pedidos/{id}/cancelacion", id).with(CLARA))
                 .hasStatusOk()
                 .bodyJson()
                 .extractingPath("$.estado").isEqualTo("CANCELADO");
-        assertThat(mvc.post().uri("/api/pedidos/{id}/cancelacion", id))
+        assertThat(mvc.post().uri("/api/pedidos/{id}/cancelacion", id).with(CLARA))
                 .hasStatus(HttpStatus.CONFLICT)
                 .bodyJson()
                 .extractingPath("$.detail").asString().contains("está CANCELADO");
@@ -142,7 +158,41 @@ class PedidoApiTest {
 
     @Test
     void cancelarUnPedidoQueNoExisteDa404() {
-        assertThat(mvc.post().uri("/api/pedidos/{id}/cancelacion", UUID.randomUUID()))
+        assertThat(mvc.post().uri("/api/pedidos/{id}/cancelacion", UUID.randomUUID()).with(CLARA))
                 .hasStatus(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void sinTokenResponde401() {
+        assertThat(mvc.get().uri("/api/pedidos")).hasStatus(HttpStatus.UNAUTHORIZED);
+        assertThat(mvc.post().uri("/api/pedidos").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .hasStatus(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
+    void unUsuarioSinRolDeClienteNoPuedePedir() {
+        assertThat(mvc.get().uri("/api/pedidos").with(como("id-sin-rol")))
+                .hasStatus(HttpStatus.FORBIDDEN);
+    }
+
+    @Test
+    void otroClienteNoVeNiCancelaElPedidoYUnAdministradorSi() throws Exception {
+        enCatalogo(producto("p1", "100.00", 10));
+        var creado = pedir("""
+                {"items": [{"productoId": "p1", "cantidad": 1}]}
+                """).exchange();
+        String id = JsonPath.read(creado.getResponse().getContentAsString(), "$.id");
+
+        assertThat(mvc.get().uri("/api/pedidos/{id}", id).with(OTRO)).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(mvc.post().uri("/api/pedidos/{id}/cancelacion", id).with(OTRO)).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(mvc.get().uri("/api/pedidos").with(OTRO)).bodyJson()
+                .extractingPath("$[*].id").asArray().doesNotContain(id);
+
+        assertThat(mvc.get().uri("/api/pedidos/{id}", id).with(ADMIN)).hasStatusOk()
+                .bodyJson().extractingPath("$.estado").isEqualTo("PENDIENTE");
+        assertThat(mvc.get().uri("/api/pedidos").with(ADMIN)).bodyJson()
+                .extractingPath("$[*].id").asArray().contains(id);
+        assertThat(mvc.get().uri("/api/pedidos").with(CLARA)).bodyJson()
+                .extractingPath("$[*].id").asArray().contains(id);
     }
 }

@@ -4,6 +4,14 @@ server:
 spring:
   application:
     name: pedidos-service
+  # Los tokens los emite Keycloak. El issuer es la URL pública del realm, la que figura en el
+  # token; las claves para verificar la firma se piden por la red interna (en Docker, keycloak:8080).
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER:http://localhost:8180/realms/capypedidos}
+          jwk-set-uri: ${KEYCLOAK_JWKS:http://localhost:8180/realms/capypedidos/protocol/openid-connect/certs}
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/pedidos}
     username: ${DB_USER:capypedidos}

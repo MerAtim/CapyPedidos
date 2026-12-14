@@ -29,6 +29,10 @@ import org.springframework.transaction.support.TransactionOperations;
 /** El caso de uso con dobles en memoria: sin Spring, sin red y sin base de datos. */
 class PedidoServiceTest {
 
+    private static final Solicitante CLARA = Solicitante.cliente("id-de-clara");
+    private static final Solicitante OTRO = Solicitante.cliente("id-de-otro");
+    private static final Solicitante ADMIN = Solicitante.administrador("id-del-admin");
+
     private final CatalogoEnMemoria catalogo = new CatalogoEnMemoria();
     private final RepositorioEnMemoria repositorio = new RepositorioEnMemoria();
     private final List<EventoDePedido> eventos = new ArrayList<>();
@@ -41,7 +45,7 @@ class PedidoServiceTest {
         catalogo.agregar("yerba", "4500.50", 10);
         catalogo.agregar("azucar", "1200.00", 3);
 
-        var pedido = servicio.crear(List.of(new LineaSolicitada("yerba", 2), new LineaSolicitada("azucar", 1)));
+        var pedido = servicio.crear(CLARA, List.of(new LineaSolicitada("yerba", 2), new LineaSolicitada("azucar", 1)));
 
         assertThat(pedido.total()).isEqualByComparingTo("10201.00");
         assertThat(pedido.items()).extracting("precioUnitario")
@@ -54,7 +58,7 @@ class PedidoServiceTest {
     void avisaQueSeCreoElPedidoConSusItems() {
         catalogo.agregar("yerba", "4500.50", 10);
 
-        var pedido = servicio.crear(List.of(new LineaSolicitada("yerba", 2)));
+        var pedido = servicio.crear(CLARA, List.of(new LineaSolicitada("yerba", 2)));
 
         assertThat(eventos).singleElement().isInstanceOfSatisfying(PedidoCreado.class, evento -> {
             assertThat(evento.pedidoId()).isEqualTo(pedido.id());
@@ -66,7 +70,7 @@ class PedidoServiceTest {
     void rechazaProductosQueNoExistenYLosNombraTodos() {
         catalogo.agregar("yerba", "4500.50", 10);
 
-        assertThatThrownBy(() -> servicio.crear(List.of(
+        assertThatThrownBy(() -> servicio.crear(CLARA, List.of(
                 new LineaSolicitada("yerba", 1), new LineaSolicitada("mate", 1), new LineaSolicitada("bombilla", 1))))
                 .isInstanceOf(ProductosInexistentesException.class)
                 .hasMessageContaining("bombilla, mate");
@@ -77,7 +81,7 @@ class PedidoServiceTest {
     void rechazaSiNoAlcanzaElStock() {
         catalogo.agregar("yerba", "4500.50", 1);
 
-        assertThatThrownBy(() -> servicio.crear(List.of(new LineaSolicitada("yerba", 2))))
+        assertThatThrownBy(() -> servicio.crear(CLARA, List.of(new LineaSolicitada("yerba", 2))))
                 .isInstanceOf(StockInsuficienteException.class)
                 .hasMessageContaining("se pidieron 2 y hay 1");
         assertThat(repositorio.pedidos).isEmpty();
@@ -88,14 +92,14 @@ class PedidoServiceTest {
     void siElCatalogoNoRespondeNoGuardaNada() {
         catalogo.caido = true;
 
-        assertThatThrownBy(() -> servicio.crear(List.of(new LineaSolicitada("yerba", 1))))
+        assertThatThrownBy(() -> servicio.crear(CLARA, List.of(new LineaSolicitada("yerba", 1))))
                 .isInstanceOf(CatalogoNoDisponibleException.class);
         assertThat(repositorio.pedidos).isEmpty();
     }
 
     @Test
     void rechazaUnPedidoVacioSinConsultarAlCatalogo() {
-        assertThatThrownBy(() -> servicio.crear(List.of()))
+        assertThatThrownBy(() -> servicio.crear(CLARA, List.of()))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThat(catalogo.consultas).isZero();
     }
@@ -150,7 +154,7 @@ class PedidoServiceTest {
         servicio.confirmar(pedido.id());
         eventos.clear();
 
-        var cancelado = servicio.cancelar(pedido.id());
+        var cancelado = servicio.cancelar(pedido.id(), CLARA);
 
         assertThat(cancelado.estado()).isEqualTo(EstadoPedido.CANCELADO);
         assertThat(eventos).singleElement().isInstanceOfSatisfying(PedidoCancelado.class,
@@ -160,7 +164,7 @@ class PedidoServiceTest {
     @Test
     void siLaReservaLlegaDespuesDeCancelarSeIgnora() {
         var pedido = pedidoPendiente();
-        servicio.cancelar(pedido.id());
+        servicio.cancelar(pedido.id(), CLARA);
         eventos.clear();
 
         servicio.confirmar(pedido.id());
@@ -169,9 +173,45 @@ class PedidoServiceTest {
         assertThat(eventos).isEmpty();
     }
 
+    @Test
+    void elPedidoQuedaANombreDeQuienLoHizo() {
+        assertThat(pedidoPendiente().clienteId()).isEqualTo("id-de-clara");
+    }
+
+    @Test
+    void unClienteNoVeNiCancelaLosPedidosDeOtro() {
+        var pedido = pedidoPendiente();
+
+        assertThatThrownBy(() -> servicio.obtener(pedido.id(), OTRO))
+                .as("responde como si no existiera, para no confirmar que ese id existe")
+                .isInstanceOf(PedidoNoEncontradoException.class);
+        assertThatThrownBy(() -> servicio.cancelar(pedido.id(), OTRO))
+                .isInstanceOf(PedidoNoEncontradoException.class);
+        assertThat(repositorio.pedidos.get(pedido.id()).estado()).isEqualTo(EstadoPedido.PENDIENTE);
+        assertThat(eventos).isEmpty();
+    }
+
+    @Test
+    void unAdministradorVeYCancelaCualquierPedido() {
+        var pedido = pedidoPendiente();
+
+        assertThat(servicio.obtener(pedido.id(), ADMIN).id()).isEqualTo(pedido.id());
+        assertThat(servicio.cancelar(pedido.id(), ADMIN).estado()).isEqualTo(EstadoPedido.CANCELADO);
+    }
+
+    @Test
+    void cadaClienteListaSoloSusPedidosYElAdministradorTodos() {
+        var deClara = pedidoPendiente();
+        var delOtro = servicio.crear(OTRO, List.of(new LineaSolicitada("yerba", 1)));
+
+        assertThat(servicio.listar(CLARA)).extracting(Pedido::id).containsExactly(deClara.id());
+        assertThat(servicio.listar(OTRO)).extracting(Pedido::id).containsExactly(delOtro.id());
+        assertThat(servicio.listar(ADMIN)).extracting(Pedido::id).containsExactlyInAnyOrder(deClara.id(), delOtro.id());
+    }
+
     private Pedido pedidoPendiente() {
         catalogo.agregar("yerba", "4500.50", 10);
-        var pedido = servicio.crear(List.of(new LineaSolicitada("yerba", 2)));
+        var pedido = servicio.crear(CLARA, List.of(new LineaSolicitada("yerba", 2)));
         eventos.clear();
         return pedido;
     }
@@ -217,6 +257,11 @@ class PedidoServiceTest {
         @Override
         public List<Pedido> listar() {
             return new ArrayList<>(pedidos.values());
+        }
+
+        @Override
+        public List<Pedido> listarDe(String clienteId) {
+            return pedidos.values().stream().filter(p -> p.esDe(clienteId)).toList();
         }
     }
 }

@@ -55,7 +55,7 @@ public class PedidoService {
      * al catálogo queda afuera a propósito: no tiene sentido tener una conexión a la base
      * tomada mientras se espera a otro servicio.
      */
-    public Pedido crear(List<LineaSolicitada> lineas) {
+    public Pedido crear(Solicitante solicitante, List<LineaSolicitada> lineas) {
         if (lineas.isEmpty()) {
             throw new IllegalArgumentException("El pedido debe tener al menos un ítem");
         }
@@ -77,7 +77,7 @@ public class PedidoService {
             return new ItemPedido(producto.id(), linea.cantidad(), producto.precio());
         }).toList();
 
-        var pedido = Pedido.nuevo(items, reloj.instant());
+        var pedido = Pedido.nuevo(solicitante.clienteId(), items, reloj.instant());
         return transaccion.execute(estado -> {
             var guardado = repositorio.guardar(pedido);
             eventos.registrar(PedidoCreado.de(guardado));
@@ -99,9 +99,9 @@ public class PedidoService {
      * Cancela el pedido y avisa con {@link PedidoCancelado}: es la compensación de la saga.
      * Pedidos no toca el stock; el catálogo lo devuelve al recibir el evento.
      */
-    public Pedido cancelar(UUID id) {
+    public Pedido cancelar(UUID id, Solicitante solicitante) {
         return transaccion.execute(estado -> {
-            var cancelado = repositorio.actualizar(obtener(id).cancelar());
+            var cancelado = repositorio.actualizar(obtener(id, solicitante).cancelar());
             eventos.registrar(new PedidoCancelado(id, reloj.instant()));
             return cancelado;
         });
@@ -125,11 +125,25 @@ public class PedidoService {
         });
     }
 
+    /** Para uso interno, como las respuestas del catálogo: no controla de quién es el pedido. */
     public Pedido obtener(UUID id) {
         return repositorio.buscarPorId(id).orElseThrow(() -> new PedidoNoEncontradoException(id));
     }
 
-    public List<Pedido> listar() {
-        return repositorio.listar();
+    /**
+     * El pedido, si el solicitante lo puede ver. Si es de otro cliente responde como si no
+     * existiera: un 403 confirmaría que ese id existe.
+     */
+    public Pedido obtener(UUID id, Solicitante solicitante) {
+        var pedido = obtener(id);
+        if (!solicitante.puedeVer(pedido)) {
+            throw new PedidoNoEncontradoException(id);
+        }
+        return pedido;
+    }
+
+    /** Un cliente ve sus pedidos, del más nuevo al más viejo; un administrador, todos. */
+    public List<Pedido> listar(Solicitante solicitante) {
+        return solicitante.esAdministrador() ? repositorio.listar() : repositorio.listarDe(solicitante.clienteId());
     }
 }

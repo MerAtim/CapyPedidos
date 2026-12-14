@@ -10,6 +10,7 @@ import com.meratim.capypedidos.pedidos.TestcontainersConfiguration;
 import com.meratim.capypedidos.pedidos.aplicacion.Catalogo;
 import com.meratim.capypedidos.pedidos.aplicacion.LineaSolicitada;
 import com.meratim.capypedidos.pedidos.aplicacion.PedidoService;
+import com.meratim.capypedidos.pedidos.aplicacion.Solicitante;
 import com.meratim.capypedidos.pedidos.aplicacion.ProductoCatalogo;
 import com.meratim.capypedidos.pedidos.dominio.EstadoPedido;
 import java.math.BigDecimal;
@@ -63,7 +64,7 @@ class RespuestaDelCatalogoTest {
 
     @Test
     void conStockReservadoElPedidoSeConfirmaYSeAvisa() throws Exception {
-        var pedido = pedidos.crear(List.of(new LineaSolicitada("yerba", 2))).id();
+        var pedido = pedidos.crear(Solicitante.cliente("id-de-clara"), List.of(new LineaSolicitada("yerba", 2))).id();
 
         responderDelCatalogo("StockReservado", pedido, """
                 {"pedidoId": "%s", "ocurridoEn": "2026-12-12T15:00:00Z"}""".formatted(pedido));
@@ -76,7 +77,7 @@ class RespuestaDelCatalogoTest {
 
     @Test
     void conStockRechazadoElPedidoSeRechazaConElMotivo() throws Exception {
-        var pedido = pedidos.crear(List.of(new LineaSolicitada("yerba", 2))).id();
+        var pedido = pedidos.crear(Solicitante.cliente("id-de-clara"), List.of(new LineaSolicitada("yerba", 2))).id();
 
         responderDelCatalogo("StockRechazado", pedido, """
                 {"pedidoId": "%s", "motivo": "Stock insuficiente de Yerba", "ocurridoEn": "2026-12-12T15:00:00Z"}"""

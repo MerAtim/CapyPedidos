@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 class PedidoTest {
 
     private static final Instant AHORA = Instant.parse("2026-12-12T10:00:00Z");
+    private static final String CLARA = "id-de-clara";
 
     private static ItemPedido item(String producto, int cantidad, String precio) {
         return new ItemPedido(producto, cantidad, new BigDecimal(precio));
@@ -18,7 +19,7 @@ class PedidoTest {
 
     @Test
     void unPedidoNuevoNacePendiente() {
-        var pedido = Pedido.nuevo(List.of(item("p1", 2, "10.00")), AHORA);
+        var pedido = Pedido.nuevo(CLARA, List.of(item("p1", 2, "10.00")), AHORA);
 
         assertThat(pedido.estado()).isEqualTo(EstadoPedido.PENDIENTE);
         assertThat(pedido.creadoEn()).isEqualTo(AHORA);
@@ -26,15 +27,31 @@ class PedidoTest {
     }
 
     @Test
+    void unPedidoEsDelClienteQueLoHizo() {
+        var pedido = Pedido.nuevo(CLARA, List.of(item("p1", 1, "10.00")), AHORA);
+
+        assertThat(pedido.esDe(CLARA)).isTrue();
+        assertThat(pedido.esDe("id-de-otro")).isFalse();
+        assertThat(pedido.confirmar().esDe(CLARA)).as("el dueño no cambia con el estado").isTrue();
+    }
+
+    @Test
+    void noSePuedeCrearUnPedidoSinCliente() {
+        assertThatThrownBy(() -> Pedido.nuevo(" ", List.of(item("p1", 1, "10.00")), AHORA))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("cliente");
+    }
+
+    @Test
     void elTotalEsLaSumaDeLosSubtotales() {
-        var pedido = Pedido.nuevo(List.of(item("p1", 3, "4500.50"), item("p2", 1, "1200.00")), AHORA);
+        var pedido = Pedido.nuevo(CLARA, List.of(item("p1", 3, "4500.50"), item("p2", 1, "1200.00")), AHORA);
 
         assertThat(pedido.total()).isEqualByComparingTo("14701.50");
     }
 
     @Test
     void rechazaUnPedidoSinItems() {
-        assertThatThrownBy(() -> Pedido.nuevo(List.of(), AHORA))
+        assertThatThrownBy(() -> Pedido.nuevo(CLARA, List.of(), AHORA))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("al menos un ítem");
     }
@@ -43,7 +60,7 @@ class PedidoTest {
     void rechazaUnProductoRepetido() {
         var items = List.of(item("p1", 1, "10.00"), item("p1", 3, "10.00"));
 
-        assertThatThrownBy(() -> Pedido.nuevo(items, AHORA))
+        assertThatThrownBy(() -> Pedido.nuevo(CLARA, items, AHORA))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("repetido");
     }
@@ -63,7 +80,7 @@ class PedidoTest {
 
     @Test
     void losItemsNoSePuedenModificarDesdeAfuera() {
-        var pedido = Pedido.nuevo(List.of(item("p1", 1, "10.00")), AHORA);
+        var pedido = Pedido.nuevo(CLARA, List.of(item("p1", 1, "10.00")), AHORA);
 
         assertThatThrownBy(() -> pedido.items().add(item("p2", 1, "10.00")))
                 .isInstanceOf(UnsupportedOperationException.class);
@@ -71,7 +88,7 @@ class PedidoTest {
 
     @Test
     void unPedidoPendienteSePuedeConfirmar() {
-        var pedido = Pedido.nuevo(List.of(item("p1", 1, "10.00")), AHORA).confirmar();
+        var pedido = Pedido.nuevo(CLARA, List.of(item("p1", 1, "10.00")), AHORA).confirmar();
 
         assertThat(pedido.estado()).isEqualTo(EstadoPedido.CONFIRMADO);
         assertThat(pedido.motivoRechazo()).isNull();
@@ -79,7 +96,7 @@ class PedidoTest {
 
     @Test
     void alRechazarloGuardaElMotivo() {
-        var pedido = Pedido.nuevo(List.of(item("p1", 1, "10.00")), AHORA).rechazar("Sin stock de p1");
+        var pedido = Pedido.nuevo(CLARA, List.of(item("p1", 1, "10.00")), AHORA).rechazar("Sin stock de p1");
 
         assertThat(pedido.estado()).isEqualTo(EstadoPedido.RECHAZADO);
         assertThat(pedido.motivoRechazo()).isEqualTo("Sin stock de p1");
@@ -87,14 +104,14 @@ class PedidoTest {
 
     @Test
     void unRechazoSinMotivoNoEsValido() {
-        var pedido = Pedido.nuevo(List.of(item("p1", 1, "10.00")), AHORA);
+        var pedido = Pedido.nuevo(CLARA, List.of(item("p1", 1, "10.00")), AHORA);
 
         assertThatThrownBy(() -> pedido.rechazar(" ")).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     void unPedidoYaResueltoNoCambiaDeEstado() {
-        var confirmado = Pedido.nuevo(List.of(item("p1", 1, "10.00")), AHORA).confirmar();
+        var confirmado = Pedido.nuevo(CLARA, List.of(item("p1", 1, "10.00")), AHORA).confirmar();
 
         assertThatThrownBy(() -> confirmado.rechazar("tarde"))
                 .isInstanceOf(TransicionInvalidaException.class)
@@ -104,7 +121,7 @@ class PedidoTest {
 
     @Test
     void seCancelaPendienteOConfirmadoPeroNoRechazado() {
-        var pendiente = Pedido.nuevo(List.of(item("p1", 1, "10.00")), AHORA);
+        var pendiente = Pedido.nuevo(CLARA, List.of(item("p1", 1, "10.00")), AHORA);
 
         assertThat(pendiente.cancelar().estado()).isEqualTo(EstadoPedido.CANCELADO);
         assertThat(pendiente.confirmar().cancelar().estado()).isEqualTo(EstadoPedido.CANCELADO);

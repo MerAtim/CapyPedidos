@@ -48,4 +48,10 @@ class PedidoRepositorioJpa implements PedidoRepositorio {
     public List<Pedido> listar() {
         return jpa.findAll().stream().map(PedidoEntidad::aDominio).toList();
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Pedido> listarDe(String clienteId) {
+        return jpa.findByClienteIdOrderByCreadoEnDesc(clienteId).stream().map(PedidoEntidad::aDominio).toList();
+    }
 }

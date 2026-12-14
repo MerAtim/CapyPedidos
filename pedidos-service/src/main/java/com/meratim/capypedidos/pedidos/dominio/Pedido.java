@@ -10,13 +10,18 @@ import java.util.UUID;
  * Un pedido de la tienda. Nace en estado {@link EstadoPedido#PENDIENTE} y queda así hasta
  * que el catálogo responde si pudo reservar el stock.
  *
+ * @param clienteId quién hizo el pedido: el {@code sub} de su token, el id del usuario en Keycloak
  * @param motivoRechazo por qué se rechazó; {@code null} si no está rechazado
  */
-public record Pedido(UUID id, EstadoPedido estado, Instant creadoEn, List<ItemPedido> items, String motivoRechazo) {
+public record Pedido(UUID id, String clienteId, EstadoPedido estado, Instant creadoEn, List<ItemPedido> items,
+        String motivoRechazo) {
 
     public Pedido {
         if (id == null || estado == null || creadoEn == null) {
             throw new IllegalArgumentException("El pedido necesita id, estado y fecha de creación");
+        }
+        if (clienteId == null || clienteId.isBlank()) {
+            throw new IllegalArgumentException("El pedido necesita saber de qué cliente es");
         }
         if (items == null || items.isEmpty()) {
             throw new IllegalArgumentException("El pedido debe tener al menos un ítem");
@@ -37,6 +42,10 @@ public record Pedido(UUID id, EstadoPedido estado, Instant creadoEn, List<ItemPe
         return items.stream().map(ItemPedido::subtotal).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
+    public boolean esDe(String cliente) {
+        return clienteId.equals(cliente);
+    }
+
     public boolean estaPendiente() {
         return estado == EstadoPedido.PENDIENTE;
     }
@@ -44,13 +53,13 @@ public record Pedido(UUID id, EstadoPedido estado, Instant creadoEn, List<ItemPe
     /** El catálogo reservó el stock. */
     public Pedido confirmar() {
         exigirPendiente("confirmar");
-        return new Pedido(id, EstadoPedido.CONFIRMADO, creadoEn, items, null);
+        return new Pedido(id, clienteId, EstadoPedido.CONFIRMADO, creadoEn, items, null);
     }
 
     /** El catálogo no pudo reservar el stock. */
     public Pedido rechazar(String motivo) {
         exigirPendiente("rechazar");
-        return new Pedido(id, EstadoPedido.RECHAZADO, creadoEn, items, motivo);
+        return new Pedido(id, clienteId, EstadoPedido.RECHAZADO, creadoEn, items, motivo);
     }
 
     /**
@@ -61,7 +70,7 @@ public record Pedido(UUID id, EstadoPedido estado, Instant creadoEn, List<ItemPe
         if (estado != EstadoPedido.PENDIENTE && estado != EstadoPedido.CONFIRMADO) {
             throw new TransicionInvalidaException(id, estado, "cancelar");
         }
-        return new Pedido(id, EstadoPedido.CANCELADO, creadoEn, items, null);
+        return new Pedido(id, clienteId, EstadoPedido.CANCELADO, creadoEn, items, null);
     }
 
     private void exigirPendiente(String accion) {
@@ -70,7 +79,7 @@ public record Pedido(UUID id, EstadoPedido estado, Instant creadoEn, List<ItemPe
         }
     }
 
-    public static Pedido nuevo(List<ItemPedido> items, Instant ahora) {
-        return new Pedido(UUID.randomUUID(), EstadoPedido.PENDIENTE, ahora, items, null);
+    public static Pedido nuevo(String clienteId, List<ItemPedido> items, Instant ahora) {
+        return new Pedido(UUID.randomUUID(), clienteId, EstadoPedido.PENDIENTE, ahora, items, null);
     }
 }

@@ -30,5 +30,11 @@ class DocumentacionApiTest {
                 .containsKeys("200", "404", "409");
         especificacion.extractingPath("$.components.schemas.PedidoResponse.properties.estado.enum").asArray()
                 .contains("PENDIENTE", "CONFIRMADO", "RECHAZADO", "CANCELADO");
+        especificacion.extractingPath("$.paths['/api/pedidos'].get.responses").asMap().containsKeys("200", "401");
+        especificacion.extractingPath("$.paths['/api/pedidos'].get.security[0]").asMap().containsKey("keycloak");
+        especificacion.extractingPath("$.components.securitySchemes.keycloak.flows.authorizationCode.authorizationUrl")
+                .asString().endsWith("/realms/capypedidos/protocol/openid-connect/auth");
+        // El usuario autenticado lo pone Spring: no tiene que aparecer como un parámetro más.
+        especificacion.extractingPath("$.paths['/api/pedidos'].get").asMap().doesNotContainKey("parameters");
     }
 }

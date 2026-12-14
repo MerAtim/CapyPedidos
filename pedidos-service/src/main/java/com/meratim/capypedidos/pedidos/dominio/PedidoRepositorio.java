@@ -15,4 +15,6 @@ public interface PedidoRepositorio {
     Optional<Pedido> buscarPorId(UUID id);
 
     List<Pedido> listar();
+
+    List<Pedido> listarDe(String clienteId);
 }
