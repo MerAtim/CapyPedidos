@@ -2,14 +2,17 @@
 
 [![CI](https://github.com/MerAtim/CapyPedidos/actions/workflows/ci.yml/badge.svg)](https://github.com/MerAtim/CapyPedidos/actions/workflows/ci.yml)
 
-Tienda con pedidos armada como **microservicios** con Java 21, Spring Boot 4 y Spring Cloud. Es un proyecto de aprendizaje: cada fase suma una pieza típica de una arquitectura de microservicios, con tests contra bases de datos reales.
+Tienda con pedidos armada como **microservicios** con Java 21, Spring Boot 4 y Spring Cloud, con una tienda web en Angular y Material Design. Es un proyecto de aprendizaje: cada fase suma una pieza típica de una arquitectura de microservicios, con tests contra bases de datos reales.
+
+![Tienda web: "Mis pedidos" con un pedido confirmado, uno cancelado y uno rechazado por falta de stock](docs/tienda-pedidos.png)
 
 ## Arquitectura
 
 ```mermaid
 flowchart LR
-  cliente["Cliente"] -->|"inicia sesión"| keycloak["Keycloak :8180<br/>usuarios y tokens"]
-  cliente -->|"request con token"| gateway["api-gateway<br/>Spring Cloud Gateway :8080"]
+  cliente["Navegador<br/>tienda web :4200"] -->|"inicia sesión"| keycloak["Keycloak :8180<br/>usuarios y tokens"]
+  cliente -->|"/api con token"| web["web<br/>Angular + nginx"]
+  web -->|"/api"| gateway["api-gateway<br/>Spring Cloud Gateway :8080"]
   gateway -. valida el token .-> keycloak
   gateway -->|"/api/productos"| catalogo["catalogo-service"]
   gateway -->|"/api/pedidos"| pedidos["pedidos-service"]
@@ -26,6 +29,7 @@ flowchart LR
 
 | Servicio | Qué hace | Base de datos |
 | --- | --- | --- |
+| `web` | La tienda: Angular con Angular Material, servida por nginx, que le pasa `/api` al gateway. | — |
 | `discovery-service` | Registro de servicios (Eureka): cada servicio se anota al arrancar y el gateway los encuentra por nombre, sin direcciones fijas. | — |
 | `api-gateway` | Único punto de entrada. Valida el token de cada request, lo rutea al servicio que corresponde y reparte la carga entre sus instancias. | — |
 | `catalogo-service` | Productos, precios y stock. | MongoDB |
@@ -144,10 +148,28 @@ Los usuarios inician sesión en **Keycloak**, un servidor de identidad que emite
 * **El gateway valida primero:** un request sin permiso se corta en la entrada y no llega a ningún servicio. El token sigue viaje en el encabezado `Authorization`.
 * **Cada servicio vuelve a validar** (defensa en profundidad): si alguien llega a pedidos o al catálogo sin pasar por el gateway, igual necesita un token válido.
 * **Cada pedido tiene dueño:** se guarda el id del usuario en Keycloak (el `sub` del token). Si un cliente pide el pedido de otro, la respuesta es **404 y no 403**: un 403 confirmaría que ese pedido existe.
-* **Login sin secretos en el navegador:** Swagger UI inicia sesión con el flujo *authorization code* con **PKCE**, con un cliente público de Keycloak.
+* **Login sin secretos en el navegador:** la tienda web y Swagger UI inician sesión con el flujo *authorization code* con **PKCE**, con un cliente público de Keycloak.
 * Los roles de Keycloak viajan en el claim `realm_access.roles`; un conversor los traduce a los roles de Spring Security (`ROLE_CLIENTE`, `ROLE_ADMIN`).
 
 Un detalle que apareció en la prueba de punta a punta: al recrear el contenedor de Keycloak con otra IP, el gateway seguía buscándolo en la vieja y rechazaba todos los tokens. El resolvedor DNS de Netty guardaba la dirección 10 minutos (el TTL de Docker). El gateway ahora le pide las claves a Keycloak con el resolvedor de Java, que la vuelve a consultar a los 30 segundos.
+
+## Tienda web
+
+La tienda está hecha con **Angular 22 y Angular Material**, la implementación de Google de **Material Design 3**: los colores, la tipografía y las formas salen del tema de Material, sin estilos inventados. Está en [`web/`](web).
+
+* **Catálogo y carrito:** el catálogo es público; para comprar hay que iniciar sesión. El carrito se guarda en el navegador, así que sobrevive al ir y volver del login de Keycloak.
+* **La saga, en vivo:** el pedido se crea pendiente y la reserva de stock pasa después, por Kafka. "Mis pedidos" vuelve a consultar mientras quede alguno pendiente, y se ve cómo pasa a confirmado, o a rechazado con el motivo, sin recargar la página.
+* **Lo que muestra depende del rol:** un administrador ve los pedidos de todos y puede dar de alta productos.
+* **Errores claros:** si no alcanza el stock o el catálogo no responde, la app muestra el detalle que manda el servicio en formato Problem Details.
+* **Un solo origen:** nginx sirve la app y le pasa `/api` al gateway, así que el navegador nunca hace un request a otro dominio y no hace falta configurar CORS. nginx resuelve el nombre del gateway en cada pedido, para no quedarse con una IP vieja si el contenedor se recrea: el mismo problema que tuvo el gateway con Keycloak.
+
+![Catálogo de la tienda web, sin iniciar sesión](docs/tienda-catalogo.png)
+
+![Carrito con dos productos y el total, listo para confirmar el pedido](docs/tienda-carrito.png)
+
+![Diálogo de alta de producto, solo para administradores](docs/tienda-nuevo-producto.png)
+
+<img src="docs/tienda-movil.png" alt="La tienda en un celular" width="300" />
 
 ## Cómo correrlo
 
@@ -159,6 +181,7 @@ docker compose up --build
 
 La primera vez tarda unos minutos en compilar las imágenes. Después:
 
+* **Tienda web: http://localhost:4200**
 * API, a través del gateway: http://localhost:8080
 * Documentación interactiva (Swagger UI) de todas las APIs: http://localhost:8080/swagger-ui.html
 * Panel de Eureka, con los servicios registrados: http://localhost:8761
@@ -172,6 +195,8 @@ Usuarios de prueba del realm `capypedidos` (la contraseña es igual al usuario):
 | `clara` | `CLIENTE` |
 | `bruno` | `CLIENTE` |
 | `admin` | `ADMIN` y `CLIENTE` |
+
+Si ya lo habías levantado antes de la fase 7, recreá Keycloak para que importe el realm con la dirección de la tienda: `docker compose up -d --force-recreate keycloak`.
 
 Las contraseñas del `docker-compose.yml` y del realm son solo para desarrollo local. Para cambiar las de PostgreSQL y de la consola de Keycloak, definí `POSTGRES_PASSWORD` y `KEYCLOAK_ADMIN_PASSWORD` en un archivo `.env`.
 
@@ -239,10 +264,16 @@ cd catalogo-service && ./mvnw verify
 
 `verify` corre los tests y deja el informe de cobertura de JaCoCo en `target/site/jacoco/index.html`.
 
+La tienda web tiene sus propios tests con Vitest: los componentes se prueban con un servidor HTTP simulado y una sesión de Keycloak de prueba, incluida la consulta repetida mientras un pedido sigue pendiente.
+
+```bash
+cd web && npm ci && npx ng test --watch=false --coverage
+```
+
 ## Calidad
 
-* **Integración continua:** en cada push y pull request, [GitHub Actions](.github/workflows/ci.yml) compila y prueba cada servicio en paralelo, con Testcontainers sobre el Docker del runner, y construye todas las imágenes de `docker-compose.yml`. El resumen de cada corrida muestra la cobertura por servicio.
-* **Cobertura:** JaCoCo mide cada servicio, y en catálogo, pedidos y notificaciones el build **falla si la cobertura de líneas baja del 85 %**. Hoy está por encima del 90 % en los tres. Discovery y gateway quedan afuera del mínimo porque casi no tienen código propio: son configuración.
+* **Integración continua:** en cada push y pull request, [GitHub Actions](.github/workflows/ci.yml) compila y prueba cada servicio en paralelo, con Testcontainers sobre el Docker del runner, y construye todas las imágenes de `docker-compose.yml`. La tienda web pasa por Prettier, sus tests y el build de producción. El resumen de cada corrida muestra la cobertura por servicio.
+* **Cobertura:** JaCoCo mide cada servicio, y en catálogo, pedidos y notificaciones el build **falla si la cobertura de líneas baja del 85 %**. Hoy está por encima del 90 % en los tres. La tienda web exige el 85 % de líneas y tiene más del 95 %. Discovery y gateway quedan afuera del mínimo porque casi no tienen código propio: son configuración.
 * **Documentación OpenAPI:** catálogo y pedidos generan su especificación con springdoc, con ejemplos y todas las respuestas de error en formato Problem Details. El gateway las reúne en un solo Swagger UI, y "Try it out" llama a la API a través del gateway, igual que un cliente real. Un test por servicio verifica que la especificación siga describiendo los endpoints y sus errores.
 
 ## Plan por fases
@@ -253,7 +284,8 @@ cd catalogo-service && ./mvnw verify
 - [x] **Fase 4. Calidad:** CI con GitHub Actions, cobertura con JaCoCo con un mínimo exigido y documentación OpenAPI reunida en el gateway.
 - [x] **Fase 5. Observabilidad:** tracing distribuido con Micrometer y Zipkin, para seguir un pedido a través de todos los servicios, incluso a través del outbox.
 - [x] **Fase 6. Seguridad:** login con Keycloak y tokens JWT validados en el gateway y en cada servicio, con roles y pedidos que solo ve su dueño.
+- [x] **Fase 7. Tienda web:** Angular con Angular Material (Material Design 3): catálogo, carrito, seguimiento de la saga en vivo y alta de productos, servida por nginx.
 
 ## Stack
 
-Java 21 · Spring Boot 4.2 · Spring Cloud 2026.0 (Gateway, Netflix Eureka, OpenFeign) · Spring Security (OAuth2 Resource Server) · Keycloak · Resilience4j · Apache Kafka (Spring for Apache Kafka) · Micrometer Tracing · Zipkin · Spring Data MongoDB · Spring Data JPA · PostgreSQL 18 · MongoDB 8 · Flyway · springdoc-openapi · JUnit 5 · Testcontainers · WireMock · JaCoCo · Docker Compose · GitHub Actions
+Java 21 · Spring Boot 4.2 · Spring Cloud 2026.0 (Gateway, Netflix Eureka, OpenFeign) · Spring Security (OAuth2 Resource Server) · Keycloak · Resilience4j · Apache Kafka (Spring for Apache Kafka) · Micrometer Tracing · Zipkin · Spring Data MongoDB · Spring Data JPA · PostgreSQL 18 · MongoDB 8 · Flyway · springdoc-openapi · JUnit 5 · Testcontainers · WireMock · JaCoCo · Angular 22 · Angular Material (Material 3) · keycloak-js · Vitest · nginx · Docker Compose · GitHub Actions
