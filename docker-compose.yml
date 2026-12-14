@@ -1,6 +1,6 @@
 # Levanta todo el sistema: bases de datos, registro de servicios, gateway y microservicios.
-# Se publican el gateway (8080), el panel de Eureka (8761), Zipkin (9411) y Keycloak (8180): a los servicios se
-# entra por el gateway.
+# Se publican la tienda web (4200), el gateway (8080), el panel de Eureka (8761), Zipkin (9411) y Keycloak (8180):
+# a los servicios se entra por el gateway.
 
 x-salud-actuator: &salud-actuator
   interval: 10s
@@ -172,6 +172,12 @@ services:
     healthcheck:
       test: ["CMD", "curl", "-fs", "http://localhost:8080/actuator/health"]
       <<: *salud-actuator
+
+  # La tienda web: Angular con Material Design, servida por nginx, que le pasa /api al gateway.
+  web:
+    build: ./web
+    ports:
+      - "4200:80"
 
 volumes:
   pedidos-datos:
