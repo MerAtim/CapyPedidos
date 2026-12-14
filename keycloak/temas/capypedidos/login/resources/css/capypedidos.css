@@ -240,3 +240,47 @@
   border-top: 1px solid var(--md-outline-variant);
   color: var(--md-on-surface-variant);
 }
+
+/* Los campos de contraseña, con el texto centrado como en los demás. */
+.pf-v5-c-form-control > input {
+  align-self: stretch;
+}
+
+/* Botones para entrar con GitHub, Google o Microsoft: botones delineados de Material. */
+#kc-social-providers .pf-v5-c-button.pf-m-tertiary {
+  --pf-v5-c-button--after--BorderColor: transparent;
+  --pf-v5-c-button--m-tertiary--Color: var(--md-primary);
+  --pf-v5-c-button--m-tertiary--hover--Color: var(--md-primary);
+  --pf-v5-c-button--m-tertiary--BackgroundColor: transparent;
+  --pf-v5-c-button--m-tertiary--hover--BackgroundColor: light-dark(#005cbb14, #abc7ff14);
+  min-height: 48px;
+  border: 1px solid var(--md-outline);
+  border-radius: 24px;
+  font-size: 14px;
+  font-weight: 500;
+  padding-inline: 24px;
+}
+
+#kc-social-providers .pf-v5-c-button.pf-m-tertiary::after {
+  display: none;
+}
+
+#kc-social-providers img {
+  width: 20px;
+  height: 20px;
+}
+
+/* El logo de GitHub es negro: en oscuro se invierte para que se vea. */
+.tema-oscuro #social-github img {
+  filter: invert(1);
+}
+
+.kc-login-divider,
+.kc-login-divider span {
+  color: var(--md-on-surface-variant);
+}
+
+.kc-login-divider::before,
+.kc-login-divider::after {
+  border-color: var(--md-outline-variant);
+}
