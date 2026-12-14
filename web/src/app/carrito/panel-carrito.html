@@ -1,0 +1,58 @@
+<header class="cabecera">
+  <h2>Tu carrito</h2>
+  <button matIconButton (click)="cerrar.emit()" aria-label="Cerrar el carrito">
+    <mat-icon>close</mat-icon>
+  </button>
+</header>
+
+@if (carrito.vacio()) {
+  <div class="vacio">
+    <mat-icon>shopping_cart</mat-icon>
+    <p>Todavía no agregaste productos.</p>
+  </div>
+} @else {
+  <mat-list class="lineas">
+    @for (linea of carrito.lineas(); track linea.producto.id) {
+      <mat-list-item>
+        <span matListItemTitle>{{ linea.producto.nombre }}</span>
+        <span matListItemLine>
+          {{ linea.cantidad }} × {{ linea.producto.precio | currency: 'ARS' : 'symbol-narrow' }}
+        </span>
+        <div matListItemMeta class="acciones">
+          <button
+            matIconButton
+            (click)="carrito.quitar(linea.producto)"
+            [attr.aria-label]="'Quitar una unidad de ' + linea.producto.nombre"
+          >
+            <mat-icon>remove</mat-icon>
+          </button>
+          <button
+            matIconButton
+            [disabled]="linea.cantidad >= linea.producto.stock"
+            (click)="carrito.agregar(linea.producto)"
+            [attr.aria-label]="'Sumar una unidad de ' + linea.producto.nombre"
+          >
+            <mat-icon>add</mat-icon>
+          </button>
+        </div>
+      </mat-list-item>
+    }
+  </mat-list>
+
+  <mat-divider />
+
+  <p class="total">
+    <span>Total</span>
+    <strong>{{ carrito.total() | currency: 'ARS' : 'symbol-narrow' }}</strong>
+  </p>
+
+  @if (error(); as mensaje) {
+    <p class="error" role="alert"><mat-icon>error</mat-icon>{{ mensaje }}</p>
+  }
+
+  <button matButton="filled" class="confirmar" [disabled]="enviando()" (click)="confirmar()">
+    <mat-icon>{{ sesion.iniciada() ? 'check' : 'login' }}</mat-icon>
+    {{ sesion.iniciada() ? 'Confirmar pedido' : 'Iniciá sesión para comprar' }}
+  </button>
+  <button matButton class="vaciar" (click)="carrito.vaciar()">Vaciar carrito</button>
+}

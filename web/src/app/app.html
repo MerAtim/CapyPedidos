@@ -1,0 +1,64 @@
+<mat-sidenav-container class="contenedor">
+  <mat-sidenav #panel position="end" mode="over" class="panel">
+    <app-panel-carrito (cerrar)="panel.close()" />
+  </mat-sidenav>
+
+  <mat-sidenav-content>
+    <mat-toolbar class="barra">
+      <a class="marca" routerLink="/">
+        <mat-icon>storefront</mat-icon>
+        CapyPedidos
+      </a>
+      <nav class="navegacion">
+        <a
+          matButton
+          routerLink="/"
+          routerLinkActive="activo"
+          [routerLinkActiveOptions]="{ exact: true }"
+        >
+          Catálogo
+        </a>
+        <a matButton routerLink="/pedidos" routerLinkActive="activo">
+          {{ sesion.esAdministrador() ? 'Pedidos' : 'Mis pedidos' }}
+        </a>
+      </nav>
+      <span class="espacio"></span>
+      <button matIconButton (click)="panel.toggle()" aria-label="Abrir el carrito">
+        <mat-icon
+          [matBadge]="carrito.unidades()"
+          [matBadgeHidden]="carrito.vacio()"
+          aria-hidden="false"
+        >
+          shopping_cart
+        </mat-icon>
+      </button>
+      @if (sesion.usuario(); as usuario) {
+        <button matButton [matMenuTriggerFor]="menu" class="usuario">
+          <mat-icon>account_circle</mat-icon>
+          {{ usuario.nombre }}
+        </button>
+        <mat-menu #menu="matMenu" xPosition="before">
+          @if (usuario.esAdministrador) {
+            <div class="rol" mat-menu-item disabled>
+              <mat-icon>admin_panel_settings</mat-icon>
+              Administrador
+            </div>
+          }
+          <button mat-menu-item (click)="sesion.cerrarSesion()">
+            <mat-icon>logout</mat-icon>
+            Cerrar sesión
+          </button>
+        </mat-menu>
+      } @else {
+        <button matButton="filled" class="iniciar" (click)="sesion.iniciarSesion()">
+          <mat-icon>login</mat-icon>
+          Iniciar sesión
+        </button>
+      }
+    </mat-toolbar>
+
+    <main class="contenido">
+      <router-outlet />
+    </main>
+  </mat-sidenav-content>
+</mat-sidenav-container>

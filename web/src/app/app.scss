@@ -1,0 +1,68 @@
+.contenedor {
+  min-height: 100vh;
+}
+
+.panel {
+  width: min(400px, 100vw);
+}
+
+.barra {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  gap: 8px;
+  background: var(--mat-sys-surface-container);
+}
+
+.marca {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: 16px;
+  color: var(--mat-sys-primary);
+  font: var(--mat-sys-title-large);
+  text-decoration: none;
+}
+
+.navegacion {
+  display: flex;
+  gap: 4px;
+
+  .activo {
+    background: var(--mat-sys-secondary-container);
+    color: var(--mat-sys-on-secondary-container);
+  }
+}
+
+.espacio {
+  flex: 1;
+}
+
+.contenido {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 32px 24px;
+}
+
+@media (max-width: 640px) {
+  .marca {
+    font-size: 0;
+    margin-right: 0;
+  }
+
+  // En pantallas chicas, los botones del usuario quedan solo con el ícono.
+  .usuario,
+  .iniciar {
+    font-size: 0;
+    min-width: 0;
+    padding: 0 12px;
+
+    mat-icon {
+      margin: 0;
+    }
+  }
+
+  .barra {
+    padding: 0 8px;
+  }
+}

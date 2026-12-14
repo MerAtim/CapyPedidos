@@ -1,0 +1,86 @@
+<header class="encabezado">
+  <div>
+    <h1>Catálogo</h1>
+    <p>Elegí los productos y confirmá el pedido desde el carrito.</p>
+  </div>
+  @if (sesion.esAdministrador()) {
+    <button matFab extended (click)="nuevoProducto()">
+      <mat-icon>add</mat-icon>
+      Nuevo producto
+    </button>
+  }
+</header>
+
+@if (cargando()) {
+  <mat-progress-bar mode="indeterminate" aria-label="Cargando el catálogo" />
+} @else if (error(); as mensaje) {
+  <mat-card appearance="outlined" class="estado">
+    <mat-icon>cloud_off</mat-icon>
+    <p>{{ mensaje }}</p>
+    <button matButton="tonal" (click)="cargar()">Reintentar</button>
+  </mat-card>
+} @else if (productos().length === 0) {
+  <mat-card appearance="outlined" class="estado">
+    <mat-icon>inventory_2</mat-icon>
+    <p>Todavía no hay productos en el catálogo.</p>
+  </mat-card>
+} @else {
+  <section class="grilla">
+    @for (producto of productos(); track producto.id) {
+      <mat-card appearance="outlined" class="producto">
+        <mat-card-header>
+          <div mat-card-avatar class="inicial" aria-hidden="true">
+            {{ producto.nombre.charAt(0) }}
+          </div>
+          <mat-card-title>{{ producto.nombre }}</mat-card-title>
+          <mat-card-subtitle>{{ producto.descripcion || 'Sin descripción' }}</mat-card-subtitle>
+        </mat-card-header>
+        <mat-card-content>
+          <p class="precio">{{ producto.precio | currency: 'ARS' : 'symbol-narrow' }}</p>
+          <mat-chip-set>
+            @if (producto.stock > 0) {
+              <mat-chip disableRipple>
+                <mat-icon matChipAvatar>inventory_2</mat-icon>
+                {{ producto.stock }} disponibles
+              </mat-chip>
+            } @else {
+              <mat-chip disableRipple class="sin-stock">Sin stock</mat-chip>
+            }
+          </mat-chip-set>
+        </mat-card-content>
+        <mat-card-actions align="end">
+          @let enCarrito = carrito.cantidadDe(producto.id);
+          @if (enCarrito === 0) {
+            <button
+              matButton="tonal"
+              [disabled]="producto.stock === 0"
+              (click)="carrito.agregar(producto)"
+            >
+              <mat-icon>add_shopping_cart</mat-icon>
+              Agregar
+            </button>
+          } @else {
+            <div class="cantidad">
+              <button
+                matIconButton
+                (click)="carrito.quitar(producto)"
+                [attr.aria-label]="'Quitar una unidad de ' + producto.nombre"
+              >
+                <mat-icon>remove</mat-icon>
+              </button>
+              <span aria-live="polite">{{ enCarrito }}</span>
+              <button
+                matIconButton
+                [disabled]="enCarrito >= producto.stock"
+                (click)="carrito.agregar(producto)"
+                [attr.aria-label]="'Sumar una unidad de ' + producto.nombre"
+              >
+                <mat-icon>add</mat-icon>
+              </button>
+            </div>
+          }
+        </mat-card-actions>
+      </mat-card>
+    }
+  </section>
+}

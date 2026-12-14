@@ -1,0 +1,76 @@
+<header class="encabezado">
+  <h1>{{ sesion.esAdministrador() ? 'Todos los pedidos' : 'Mis pedidos' }}</h1>
+  <p>
+    El pedido queda confirmado cuando el catálogo reserva el stock. Esta página se actualiza sola.
+  </p>
+</header>
+
+@if (cargando()) {
+  <mat-progress-bar mode="indeterminate" aria-label="Cargando los pedidos" />
+} @else if (error(); as mensaje) {
+  <mat-card appearance="outlined" class="vacio">
+    <mat-icon>cloud_off</mat-icon>
+    <p>{{ mensaje }}</p>
+    <button matButton="tonal" (click)="cargar()">Reintentar</button>
+  </mat-card>
+} @else if (pedidos().length === 0) {
+  <mat-card appearance="outlined" class="vacio">
+    <mat-icon>receipt_long</mat-icon>
+    <p>Todavía no hiciste ningún pedido.</p>
+    <a matButton="filled" routerLink="/">Ir al catálogo</a>
+  </mat-card>
+} @else {
+  <section class="lista">
+    @for (pedido of pedidos(); track pedido.id) {
+      @let estado = estados[pedido.estado];
+      <mat-card
+        appearance="outlined"
+        class="pedido"
+        [class.nuevo]="pedido.id === nuevo()"
+        [attr.data-estado]="pedido.estado"
+      >
+        <mat-card-header>
+          <mat-card-title>Pedido {{ pedido.id | slice: 0 : 8 }}</mat-card-title>
+          <mat-card-subtitle>{{ pedido.creadoEn | date: "d 'de' MMMM, HH:mm" }}</mat-card-subtitle>
+          <span class="estado" role="status">
+            @if (pedido.estado === 'PENDIENTE') {
+              <mat-spinner diameter="16" strokeWidth="3" />
+            } @else {
+              <mat-icon>{{ estado.icono }}</mat-icon>
+            }
+            {{ estado.texto }}
+          </span>
+        </mat-card-header>
+        <mat-card-content>
+          <ul class="items">
+            @for (item of pedido.items; track item.productoId) {
+              <li>
+                <span>{{ item.cantidad }} × {{ nombres()[item.productoId] ?? 'Producto' }}</span>
+                <span>{{ item.subtotal | currency: 'ARS' : 'symbol-narrow' }}</span>
+              </li>
+            }
+          </ul>
+          @if (pedido.motivoRechazo) {
+            <p class="motivo"><mat-icon>info</mat-icon>{{ pedido.motivoRechazo }}</p>
+          }
+          <mat-divider />
+          <p class="total">
+            <span>Total</span>
+            <strong>{{ pedido.total | currency: 'ARS' : 'symbol-narrow' }}</strong>
+          </p>
+        </mat-card-content>
+        @if (sePuedeCancelar(pedido)) {
+          <mat-card-actions align="end">
+            <button
+              matButton="outlined"
+              [disabled]="cancelando() === pedido.id"
+              (click)="cancelar(pedido)"
+            >
+              Cancelar pedido
+            </button>
+          </mat-card-actions>
+        }
+      </mat-card>
+    }
+  </section>
+}
