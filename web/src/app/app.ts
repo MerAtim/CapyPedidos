@@ -9,6 +9,7 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { Carrito } from './carrito/carrito';
 import { PanelCarrito } from './carrito/panel-carrito';
 import { Sesion } from './sesion/sesion';
+import { PreferenciaDeTema, Tema } from './tema/tema';
 
 @Component({
   selector: 'app-root',
@@ -31,4 +32,12 @@ import { Sesion } from './sesion/sesion';
 export class App {
   protected readonly sesion = inject(Sesion);
   protected readonly carrito = inject(Carrito);
+  protected readonly tema = inject(Tema);
+
+  protected readonly opcionesDeTema: { valor: PreferenciaDeTema; texto: string; icono: string }[] =
+    [
+      { valor: 'claro', texto: 'Claro', icono: 'light_mode' },
+      { valor: 'oscuro', texto: 'Oscuro', icono: 'dark_mode' },
+      { valor: 'sistema', texto: 'Según el sistema', icono: 'contrast' },
+    ];
 }

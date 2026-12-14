@@ -20,6 +20,14 @@
       href="https://fonts.googleapis.com/icon?family=Material+Symbols+Outlined"
       rel="stylesheet"
     />
+    <script>
+      // Aplica el tema elegido antes de pintar, para que el modo oscuro no arranque con un destello claro.
+      (function () {
+        var tema = document.cookie.match(/(?:^|; )capypedidos-tema=(claro|oscuro)/);
+        if (tema)
+          document.documentElement.style.colorScheme = tema[1] === 'oscuro' ? 'dark' : 'light';
+      })();
+    </script>
   </head>
   <body>
     <app-root></app-root>

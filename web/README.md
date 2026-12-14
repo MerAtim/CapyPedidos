@@ -12,6 +12,7 @@ solo a través del gateway, y el login lo hace Keycloak.
 | `src/app/catalogo` | El catálogo y el diálogo de alta de productos para administradores. |
 | `src/app/carrito` | El carrito, guardado en `sessionStorage` para que sobreviva al ir y volver del login. |
 | `src/app/pedidos` | "Mis pedidos": consulta de nuevo mientras algún pedido sigue pendiente, para mostrar cómo termina la saga. |
+| `src/app/tema` | Claro, oscuro o el del sistema. La elección se guarda en una cookie para que el login de Keycloak la respete. |
 | `src/pruebas` | Datos y dobles de prueba compartidos por los tests. |
 
 ## Correrla

@@ -23,6 +23,29 @@
         </a>
       </nav>
       <span class="espacio"></span>
+      <button
+        matIconButton
+        [matMenuTriggerFor]="menuTema"
+        [attr.aria-label]="
+          tema.oscuro() ? 'Tema oscuro. Cambiar el tema' : 'Tema claro. Cambiar el tema'
+        "
+      >
+        <mat-icon>{{ tema.oscuro() ? 'dark_mode' : 'light_mode' }}</mat-icon>
+      </button>
+      <mat-menu #menuTema="matMenu" xPosition="before">
+        @for (opcion of opcionesDeTema; track opcion.valor) {
+          <button
+            mat-menu-item
+            (click)="tema.elegir(opcion.valor)"
+            [class.elegido]="tema.preferencia() === opcion.valor"
+            [attr.aria-checked]="tema.preferencia() === opcion.valor"
+            role="menuitemradio"
+          >
+            <mat-icon>{{ opcion.icono }}</mat-icon>
+            <span>{{ opcion.texto }}</span>
+          </button>
+        }
+      </mat-menu>
       <button matIconButton (click)="panel.toggle()" aria-label="Abrir el carrito">
         <mat-icon
           [matBadge]="carrito.unidades()"
