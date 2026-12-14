@@ -7,8 +7,25 @@
   "supportedLocales": ["es", "en"],
   "defaultLocale": "es",
   "accessTokenLifespan": 900,
+  "registrationAllowed": true,
+  "registrationEmailAsUsername": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": false,
+  "defaultRole": {
+    "name": "default-roles-capypedidos"
+  },
   "roles": {
     "realm": [
+      {
+        "name": "default-roles-capypedidos",
+        "description": "Lo que recibe toda cuenta nueva, registrada a mano o con GitHub, Google o Microsoft: el rol CLIENTE",
+        "composite": true,
+        "composites": {
+          "realm": ["CLIENTE"],
+          "client": { "account": ["view-profile", "manage-account"] }
+        }
+      },
       { "name": "CLIENTE", "description": "Hace pedidos y ve los suyos" },
       { "name": "ADMIN", "description": "Administra el catálogo y ve todos los pedidos" }
     ]
