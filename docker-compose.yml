@@ -1,5 +1,6 @@
 # Levanta todo el sistema: bases de datos, registro de servicios, gateway y microservicios.
-# Solo se publican el gateway (8080), el panel de Eureka (8761) y Zipkin (9411): a los servicios se entra por el gateway.
+# Se publican el gateway (8080), el panel de Eureka (8761), Zipkin (9411) y Keycloak (8180): a los servicios se
+# entra por el gateway.
 
 x-salud-actuator: &salud-actuator
   interval: 10s
@@ -69,6 +70,34 @@ services:
     ports:
       - "9411:9411"
 
+  # Servidor de identidad: usuarios, roles, login y emisión de los tokens JWT que validan el
+  # gateway y los servicios. Al arrancar importa el realm capypedidos con usuarios de prueba.
+  # Consola de administración: http://localhost:8180 (usuario y contraseña: admin).
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      # Los tokens dicen que los emitió http://localhost:8180, la dirección que usa el navegador,
+      # aunque los servicios le hablen a Keycloak por la red interna (keycloak:8080).
+      KC_HOSTNAME: http://localhost:8180
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+    ports:
+      - "8180:8080"
+    volumes:
+      - ./keycloak:/opt/keycloak/data/import:ro
+    healthcheck:
+      # La imagen no trae curl: se pregunta por la salud con una conexión TCP de bash.
+      test:
+        - CMD-SHELL
+        - "exec 3<>/dev/tcp/localhost/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
   discovery-service:
     build: ./discovery-service
     ports:
@@ -84,6 +113,7 @@ services:
       EUREKA_URL: http://discovery-service:8761/eureka
       KAFKA_BOOTSTRAP: kafka:9092
       ZIPKIN_URL: http://zipkin:9411/api/v2/spans
+      KEYCLOAK_JWKS: http://keycloak:8080/realms/capypedidos/protocol/openid-connect/certs
     depends_on:
       mongo:
         condition: service_healthy
@@ -104,6 +134,7 @@ services:
       EUREKA_URL: http://discovery-service:8761/eureka
       KAFKA_BOOTSTRAP: kafka:9092
       ZIPKIN_URL: http://zipkin:9411/api/v2/spans
+      KEYCLOAK_JWKS: http://keycloak:8080/realms/capypedidos/protocol/openid-connect/certs
     depends_on:
       postgres:
         condition: service_healthy
@@ -134,6 +165,7 @@ services:
     environment:
       EUREKA_URL: http://discovery-service:8761/eureka
       ZIPKIN_URL: http://zipkin:9411/api/v2/spans
+      KEYCLOAK_JWKS: http://keycloak:8080/realms/capypedidos/protocol/openid-connect/certs
     depends_on:
       discovery-service:
         condition: service_healthy

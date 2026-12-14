@@ -1,0 +1,71 @@
+{
+  "realm": "capypedidos",
+  "displayName": "CapyPedidos",
+  "enabled": true,
+  "internationalizationEnabled": true,
+  "supportedLocales": ["es", "en"],
+  "defaultLocale": "es",
+  "accessTokenLifespan": 900,
+  "roles": {
+    "realm": [
+      { "name": "CLIENTE", "description": "Hace pedidos y ve los suyos" },
+      { "name": "ADMIN", "description": "Administra el catálogo y ve todos los pedidos" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "capypedidos-web",
+      "name": "Swagger UI y aplicaciones web",
+      "description": "Cliente público: inicia sesión con authorization code y PKCE, sin guardar secretos.",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": ["http://localhost:8080/*"],
+      "webOrigins": ["http://localhost:8080"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:8080/*"
+      }
+    },
+    {
+      "clientId": "capypedidos-pruebas",
+      "name": "Pruebas con curl (solo desarrollo)",
+      "description": "Pide el token con usuario y contraseña, para probar desde la terminal. En producción no se habilita.",
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": true
+    }
+  ],
+  "users": [
+    {
+      "username": "clara",
+      "enabled": true,
+      "email": "clara@capypedidos.local",
+      "emailVerified": true,
+      "firstName": "Clara",
+      "lastName": "Cliente",
+      "credentials": [{ "type": "password", "value": "clara", "temporary": false }],
+      "realmRoles": ["CLIENTE"]
+    },
+    {
+      "username": "bruno",
+      "enabled": true,
+      "email": "bruno@capypedidos.local",
+      "emailVerified": true,
+      "firstName": "Bruno",
+      "lastName": "Cliente",
+      "credentials": [{ "type": "password", "value": "bruno", "temporary": false }],
+      "realmRoles": ["CLIENTE"]
+    },
+    {
+      "username": "admin",
+      "enabled": true,
+      "email": "admin@capypedidos.local",
+      "emailVerified": true,
+      "firstName": "Ada",
+      "lastName": "Administradora",
+      "credentials": [{ "type": "password", "value": "admin", "temporary": false }],
+      "realmRoles": ["ADMIN", "CLIENTE"]
+    }
+  ]
+}
