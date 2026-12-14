@@ -15,6 +15,47 @@
   "defaultRole": {
     "name": "default-roles-capypedidos"
   },
+  "identityProviders": [
+    {
+      "alias": "github",
+      "providerId": "github",
+      "displayName": "GitHub",
+      "enabled": "${GITHUB_HABILITADO:false}",
+      "trustEmail": true,
+      "firstBrokerLoginFlowAlias": "first broker login",
+      "config": {
+        "clientId": "${GITHUB_CLIENT_ID:sin-configurar}",
+        "clientSecret": "${GITHUB_CLIENT_SECRET:sin-configurar}",
+        "syncMode": "IMPORT"
+      }
+    },
+    {
+      "alias": "google",
+      "providerId": "google",
+      "displayName": "Google",
+      "enabled": "${GOOGLE_HABILITADO:false}",
+      "trustEmail": true,
+      "firstBrokerLoginFlowAlias": "first broker login",
+      "config": {
+        "clientId": "${GOOGLE_CLIENT_ID:sin-configurar}",
+        "clientSecret": "${GOOGLE_CLIENT_SECRET:sin-configurar}",
+        "syncMode": "IMPORT"
+      }
+    },
+    {
+      "alias": "microsoft",
+      "providerId": "microsoft",
+      "displayName": "Microsoft",
+      "enabled": "${MICROSOFT_HABILITADO:false}",
+      "trustEmail": true,
+      "firstBrokerLoginFlowAlias": "first broker login",
+      "config": {
+        "clientId": "${MICROSOFT_CLIENT_ID:sin-configurar}",
+        "clientSecret": "${MICROSOFT_CLIENT_SECRET:sin-configurar}",
+        "syncMode": "IMPORT"
+      }
+    }
+  ],
   "roles": {
     "realm": [
       {

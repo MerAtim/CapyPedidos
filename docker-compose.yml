@@ -84,6 +84,16 @@ services:
       KC_HOSTNAME: http://localhost:8180
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
       KC_HEALTH_ENABLED: "true"
+      # Login con GitHub, Google o Microsoft: apagados salvo que se configuren en un .env (ver .env.example).
+      GITHUB_HABILITADO: ${GITHUB_HABILITADO:-false}
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-sin-configurar}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-sin-configurar}
+      GOOGLE_HABILITADO: ${GOOGLE_HABILITADO:-false}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-sin-configurar}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-sin-configurar}
+      MICROSOFT_HABILITADO: ${MICROSOFT_HABILITADO:-false}
+      MICROSOFT_CLIENT_ID: ${MICROSOFT_CLIENT_ID:-sin-configurar}
+      MICROSOFT_CLIENT_SECRET: ${MICROSOFT_CLIENT_SECRET:-sin-configurar}
     ports:
       - "8180:8080"
     volumes:
