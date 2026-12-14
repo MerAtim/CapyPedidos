@@ -160,6 +160,8 @@ La tienda está hecha con **Angular 22 y Angular Material**, la implementación 
 * **Catálogo y carrito:** el catálogo es público; para comprar hay que iniciar sesión. El carrito se guarda en el navegador, así que sobrevive al ir y volver del login de Keycloak.
 * **La saga, en vivo:** el pedido se crea pendiente y la reserva de stock pasa después, por Kafka. "Mis pedidos" vuelve a consultar mientras quede alguno pendiente, y se ve cómo pasa a confirmado, o a rechazado con el motivo, sin recargar la página.
 * **Lo que muestra depende del rol:** un administrador ve los pedidos de todos y puede dar de alta productos.
+* **Modo oscuro:** claro, oscuro o el del sistema, desde un botón de la barra. Material 3 trae los dos juegos de colores, así que cambiar de modo es cambiar el `color-scheme` de la página.
+* **El login también es Material:** Keycloak usa un tema propio ([`keycloak/temas/capypedidos`](keycloak/temas/capypedidos)) con los mismos colores, tipografía y formas que la tienda, y respeta el modo elegido: la tienda lo guarda en una cookie de `localhost`, que también le llega a Keycloak en el puerto 8180.
 * **Errores claros:** si no alcanza el stock o el catálogo no responde, la app muestra el detalle que manda el servicio en formato Problem Details.
 * **Un solo origen:** nginx sirve la app y le pasa `/api` al gateway, así que el navegador nunca hace un request a otro dominio y no hace falta configurar CORS. nginx resuelve el nombre del gateway en cada pedido, para no quedarse con una IP vieja si el contenedor se recrea: el mismo problema que tuvo el gateway con Keycloak.
 
@@ -168,6 +170,8 @@ La tienda está hecha con **Angular 22 y Angular Material**, la implementación 
 ![Carrito con dos productos y el total, listo para confirmar el pedido](docs/tienda-carrito.png)
 
 ![Diálogo de alta de producto, solo para administradores](docs/tienda-nuevo-producto.png)
+
+![La tienda en modo oscuro: Mis pedidos con un pedido cancelado, uno confirmado y uno rechazado](docs/tienda-oscuro.png)
 
 <img src="docs/tienda-movil.png" alt="La tienda en un celular" width="300" />
 
@@ -196,7 +200,7 @@ Usuarios de prueba del realm `capypedidos` (la contraseña es igual al usuario):
 | `bruno` | `CLIENTE` |
 | `admin` | `ADMIN` y `CLIENTE` |
 
-Si ya lo habías levantado antes de la fase 7, recreá Keycloak para que importe el realm con la dirección de la tienda: `docker compose up -d --force-recreate keycloak`.
+Si ya lo habías levantado antes de la fase 7, recreá Keycloak para que importe el realm con la dirección y el tema de la tienda: `docker compose up -d --force-recreate keycloak`.
 
 Las contraseñas del `docker-compose.yml` y del realm son solo para desarrollo local. Para cambiar las de PostgreSQL y de la consola de Keycloak, definí `POSTGRES_PASSWORD` y `KEYCLOAK_ADMIN_PASSWORD` en un archivo `.env`.
 
@@ -284,7 +288,7 @@ cd web && npm ci && npx ng test --watch=false --coverage
 - [x] **Fase 4. Calidad:** CI con GitHub Actions, cobertura con JaCoCo con un mínimo exigido y documentación OpenAPI reunida en el gateway.
 - [x] **Fase 5. Observabilidad:** tracing distribuido con Micrometer y Zipkin, para seguir un pedido a través de todos los servicios, incluso a través del outbox.
 - [x] **Fase 6. Seguridad:** login con Keycloak y tokens JWT validados en el gateway y en cada servicio, con roles y pedidos que solo ve su dueño.
-- [x] **Fase 7. Tienda web:** Angular con Angular Material (Material Design 3): catálogo, carrito, seguimiento de la saga en vivo y alta de productos, servida por nginx.
+- [x] **Fase 7. Tienda web:** Angular con Angular Material (Material Design 3): catálogo, carrito, seguimiento de la saga en vivo, alta de productos y modo oscuro, servida por nginx, con el login de Keycloak en el mismo estilo.
 
 ## Stack
 
