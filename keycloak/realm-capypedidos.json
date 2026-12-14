@@ -15,16 +15,16 @@
   "clients": [
     {
       "clientId": "capypedidos-web",
-      "name": "Swagger UI y aplicaciones web",
+      "name": "Tienda web y Swagger UI",
       "description": "Cliente público: inicia sesión con authorization code y PKCE, sin guardar secretos.",
       "publicClient": true,
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": false,
-      "redirectUris": ["http://localhost:8080/*"],
-      "webOrigins": ["http://localhost:8080"],
+      "redirectUris": ["http://localhost:4200/*", "http://localhost:8080/*"],
+      "webOrigins": ["http://localhost:4200", "http://localhost:8080"],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "http://localhost:8080/*"
+        "post.logout.redirect.uris": "http://localhost:4200/*##http://localhost:8080/*"
       }
     },
     {
