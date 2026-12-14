@@ -74,6 +74,33 @@ jobs:
           path: ${{ matrix.servicio }}/target/surefire-reports
           if-no-files-found: ignore
 
+  web:
+    name: tienda web
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - run: npm ci
+
+      - name: Formato
+        run: npx prettier --check "src/**/*.{ts,html,scss}"
+
+      # Falla si la cobertura baja de los mínimos de angular.json.
+      - name: Tests
+        run: npx ng test --watch=false --coverage
+
+      - name: Build
+        run: npx ng build
+
   imagenes:
     name: imágenes Docker
     runs-on: ubuntu-latest
