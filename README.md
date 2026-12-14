@@ -8,7 +8,9 @@ Tienda con pedidos armada como **microservicios** con Java 21, Spring Boot 4 y S
 
 ```mermaid
 flowchart LR
-  cliente["Cliente"] --> gateway["api-gateway<br/>Spring Cloud Gateway :8080"]
+  cliente["Cliente"] -->|"inicia sesión"| keycloak["Keycloak :8180<br/>usuarios y tokens"]
+  cliente -->|"request con token"| gateway["api-gateway<br/>Spring Cloud Gateway :8080"]
+  gateway -. valida el token .-> keycloak
   gateway -->|"/api/productos"| catalogo["catalogo-service"]
   gateway -->|"/api/pedidos"| pedidos["pedidos-service"]
   pedidos -->|"OpenFeign + Resilience4j"| catalogo
@@ -25,10 +27,14 @@ flowchart LR
 | Servicio | Qué hace | Base de datos |
 | --- | --- | --- |
 | `discovery-service` | Registro de servicios (Eureka): cada servicio se anota al arrancar y el gateway los encuentra por nombre, sin direcciones fijas. | — |
-| `api-gateway` | Único punto de entrada. Rutea cada pedido HTTP al servicio que corresponde y reparte la carga entre sus instancias. | — |
+| `api-gateway` | Único punto de entrada. Valida el token de cada request, lo rutea al servicio que corresponde y reparte la carga entre sus instancias. | — |
 | `catalogo-service` | Productos, precios y stock. | MongoDB |
 | `pedidos-service` | Pedidos y su estado. Toma precio y stock del catálogo. | PostgreSQL, con migraciones de Flyway |
 | `notificaciones-service` | Avisa al cliente cómo terminó su pedido. Solo escucha eventos: nadie lo llama. | — |
+
+Los servicios se anotan en Eureka al arrancar, y el gateway los busca ahí por nombre:
+
+![Panel de Eureka con el gateway, el catálogo y pedidos registrados](docs/eureka.png)
 
 Cada servicio tiene **su propia base de datos** y nadie más la toca: si pedidos necesita algo del catálogo, se lo pide al catálogo. Por eso el catálogo usa MongoDB y pedidos PostgreSQL, cada uno con lo que mejor le sirve.
 
@@ -125,6 +131,24 @@ Un pedido pasa por cinco servicios, dos bases de datos y tres eventos de Kafka. 
 
 En desarrollo se registran todas las trazas (`management.tracing.sampling.probability: 1.0`); en producción se muestrearía una parte.
 
+## Seguridad: quién puede hacer qué
+
+Los usuarios inician sesión en **Keycloak**, un servidor de identidad que emite tokens JWT con los roles de cada uno. La API no maneja contraseñas: solo verifica que el token esté firmado por Keycloak, no esté vencido y lo haya emitido el realm `capypedidos`.
+
+| Quién | Qué puede hacer |
+| --- | --- |
+| Cualquiera, sin iniciar sesión | Ver el catálogo |
+| `CLIENTE` | Hacer pedidos, y ver y cancelar **solo los suyos** |
+| `ADMIN` | Además, crear productos y ver los pedidos de todos |
+
+* **El gateway valida primero:** un request sin permiso se corta en la entrada y no llega a ningún servicio. El token sigue viaje en el encabezado `Authorization`.
+* **Cada servicio vuelve a validar** (defensa en profundidad): si alguien llega a pedidos o al catálogo sin pasar por el gateway, igual necesita un token válido.
+* **Cada pedido tiene dueño:** se guarda el id del usuario en Keycloak (el `sub` del token). Si un cliente pide el pedido de otro, la respuesta es **404 y no 403**: un 403 confirmaría que ese pedido existe.
+* **Login sin secretos en el navegador:** Swagger UI inicia sesión con el flujo *authorization code* con **PKCE**, con un cliente público de Keycloak.
+* Los roles de Keycloak viajan en el claim `realm_access.roles`; un conversor los traduce a los roles de Spring Security (`ROLE_CLIENTE`, `ROLE_ADMIN`).
+
+Un detalle que apareció en la prueba de punta a punta: al recrear el contenedor de Keycloak con otra IP, el gateway seguía buscándolo en la vieja y rechazaba todos los tokens. El resolvedor DNS de Netty guardaba la dirección 10 minutos (el TTL de Docker). El gateway ahora le pide las claves a Keycloak con el resolvedor de Java, que la vuelve a consultar a los 30 segundos.
+
 ## Cómo correrlo
 
 Requisito: Docker.
@@ -139,31 +163,66 @@ La primera vez tarda unos minutos en compilar las imágenes. Después:
 * Documentación interactiva (Swagger UI) de todas las APIs: http://localhost:8080/swagger-ui.html
 * Panel de Eureka, con los servicios registrados: http://localhost:8761
 * Zipkin, con la traza de cada request: http://localhost:9411
+* Keycloak, con la consola de administración: http://localhost:8180 (usuario y contraseña: `admin`)
 
-Las contraseñas del `docker-compose.yml` son solo para desarrollo local. Para cambiar la de PostgreSQL, definí `POSTGRES_PASSWORD` en un archivo `.env`.
+Usuarios de prueba del realm `capypedidos` (la contraseña es igual al usuario):
 
-### Probarlo
+| Usuario | Rol |
+| --- | --- |
+| `clara` | `CLIENTE` |
+| `bruno` | `CLIENTE` |
+| `admin` | `ADMIN` y `CLIENTE` |
+
+Las contraseñas del `docker-compose.yml` y del realm son solo para desarrollo local. Para cambiar las de PostgreSQL y de la consola de Keycloak, definí `POSTGRES_PASSWORD` y `KEYCLOAK_ADMIN_PASSWORD` en un archivo `.env`.
+
+### Probarlo desde Swagger UI
+
+En http://localhost:8080/swagger-ui.html elegí la API en el selector de arriba y tocá **Authorize**:
+
+![Swagger UI del gateway con la API de pedidos y el botón Authorize](docs/swagger-ui.png)
+
+Se abre el login de Keycloak. Entrá con `clara` / `clara`:
+
+![Login de Keycloak del realm CapyPedidos](docs/keycloak-login.png)
+
+Desde ahí, "Try it out" llama a la API con tu token. Por ejemplo, después de crear un pedido, "Listar pedidos" muestra solo los de Clara, ya confirmados por la saga:
+
+![Respuesta de Listar pedidos en Swagger UI: el pedido de Clara en estado CONFIRMADO](docs/swagger-pedidos.png)
+
+### Probarlo desde la terminal
 
 ```bash
-# Crear un producto
+# Pedirle un token a Keycloak (el cliente capypedidos-pruebas acepta usuario y contraseña;
+# es solo para desarrollo). Necesita jq; si no lo tenés, copiá el access_token a mano.
+token() {
+  curl -s -X POST http://localhost:8180/realms/capypedidos/protocol/openid-connect/token \
+    -d client_id=capypedidos-pruebas -d grant_type=password -d username="$1" -d password="$1" | jq -r .access_token
+}
+ADMIN=$(token admin)
+CLARA=$(token clara)
+
+# Crear un producto: solo un administrador
 curl -i -X POST http://localhost:8080/api/productos \
-  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $ADMIN" -H "Content-Type: application/json" \
   -d '{"nombre": "Yerba mate", "descripcion": "1 kg", "precio": 4500.50, "stock": 12}'
 
-# Listar productos
+# Ver el catálogo no requiere token
 curl http://localhost:8080/api/productos
 
-# Crear un pedido (usá el id del producto que devolvió el primer comando).
+# Crear un pedido como Clara (usá el id del producto que devolvió el primer comando).
 # La respuesta trae el precio unitario de cada ítem y el total, y el estado PENDIENTE.
 curl -i -X POST http://localhost:8080/api/pedidos \
-  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $CLARA" -H "Content-Type: application/json" \
   -d '{"items": [{"productoId": "<id-del-producto>", "cantidad": 2}]}'
 
 # Un momento después el catálogo ya respondió: CONFIRMADO, o RECHAZADO con el motivo
-curl http://localhost:8080/api/pedidos/<id-del-pedido>
+curl http://localhost:8080/api/pedidos/<id-del-pedido> -H "Authorization: Bearer $CLARA"
+
+# Bruno no lo puede ver: para él, ese pedido no existe (404)
+curl -i http://localhost:8080/api/pedidos/<id-del-pedido> -H "Authorization: Bearer $(token bruno)"
 
 # Cancelarlo devuelve el stock al catálogo
-curl -X POST http://localhost:8080/api/pedidos/<id-del-pedido>/cancelacion
+curl -X POST http://localhost:8080/api/pedidos/<id-del-pedido>/cancelacion -H "Authorization: Bearer $CLARA"
 
 # El aviso al cliente, como mail simulado. El primer valor entre corchetes es el traceId:
 # buscalo en Zipkin (http://localhost:9411) para ver el recorrido completo del pedido.
@@ -172,7 +231,7 @@ docker compose logs notificaciones-service | grep "mail simulado"
 
 ### Tests
 
-Cada servicio se prueba por separado. Los tests de integración levantan MongoDB, PostgreSQL y Kafka de verdad con Testcontainers, así que necesitan Docker. Los de la saga publican un evento en Kafka y verifican el resultado en la base y el evento de respuesta. El cliente del catálogo, con sus reintentos y su circuit breaker, se prueba contra un catálogo simulado con WireMock. Otros tests verifican que el evento publicado continúa la traza del request o del evento que lo originó.
+Cada servicio se prueba por separado. Los tests de integración levantan MongoDB, PostgreSQL y Kafka de verdad con Testcontainers, así que necesitan Docker. Los de la saga publican un evento en Kafka y verifican el resultado en la base y el evento de respuesta. El cliente del catálogo, con sus reintentos y su circuit breaker, se prueba contra un catálogo simulado con WireMock. Otros tests verifican que el evento publicado continúa la traza del request o del evento que lo originó. Los de seguridad prueban cada regla de acceso: sin token, con el rol equivocado, el pedido de otro cliente y, en el gateway, tokens falsificados, vencidos o de otro emisor, firmados con una clave de prueba.
 
 ```bash
 cd catalogo-service && ./mvnw verify
@@ -193,7 +252,8 @@ cd catalogo-service && ./mvnw verify
 - [x] **Fase 3. Comunicación asíncrona:** Kafka y una Saga coreografiada para reservar stock (`PedidoCreado` → `StockReservado` o `StockRechazado`), con outbox, consumidores idempotentes, compensación al cancelar y un servicio de notificaciones.
 - [x] **Fase 4. Calidad:** CI con GitHub Actions, cobertura con JaCoCo con un mínimo exigido y documentación OpenAPI reunida en el gateway.
 - [x] **Fase 5. Observabilidad:** tracing distribuido con Micrometer y Zipkin, para seguir un pedido a través de todos los servicios, incluso a través del outbox.
+- [x] **Fase 6. Seguridad:** login con Keycloak y tokens JWT validados en el gateway y en cada servicio, con roles y pedidos que solo ve su dueño.
 
 ## Stack
 
-Java 21 · Spring Boot 4.2 · Spring Cloud 2026.0 (Gateway, Netflix Eureka, OpenFeign) · Resilience4j · Apache Kafka (Spring for Apache Kafka) · Micrometer Tracing · Zipkin · Spring Data MongoDB · Spring Data JPA · PostgreSQL 18 · MongoDB 8 · Flyway · springdoc-openapi · JUnit 5 · Testcontainers · WireMock · JaCoCo · Docker Compose · GitHub Actions
+Java 21 · Spring Boot 4.2 · Spring Cloud 2026.0 (Gateway, Netflix Eureka, OpenFeign) · Spring Security (OAuth2 Resource Server) · Keycloak · Resilience4j · Apache Kafka (Spring for Apache Kafka) · Micrometer Tracing · Zipkin · Spring Data MongoDB · Spring Data JPA · PostgreSQL 18 · MongoDB 8 · Flyway · springdoc-openapi · JUnit 5 · Testcontainers · WireMock · JaCoCo · Docker Compose · GitHub Actions
