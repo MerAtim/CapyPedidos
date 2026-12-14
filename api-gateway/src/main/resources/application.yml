@@ -4,6 +4,14 @@ server:
 spring:
   application:
     name: api-gateway
+  # Los tokens los emite Keycloak. El issuer es la URL pública del realm, la que figura en el
+  # token; las claves para verificar la firma se piden por la red interna (en Docker, keycloak:8080).
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER:http://localhost:8180/realms/capypedidos}
+          jwk-set-uri: ${KEYCLOAK_JWKS:http://localhost:8180/realms/capypedidos/protocol/openid-connect/certs}
   cloud:
     loadbalancer:
       cache:
@@ -44,6 +52,11 @@ springdoc:
         url: /docs/catalogo/v3/api-docs
       - name: Pedidos
         url: /docs/pedidos/v3/api-docs
+    # "Authorize" inicia sesión en Keycloak con authorization code y PKCE: el cliente es público,
+    # así que no hay ningún secreto guardado en el navegador.
+    oauth:
+      client-id: capypedidos-web
+      use-pkce-with-authorization-code-grant: true
 
 eureka:
   client:

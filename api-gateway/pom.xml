@@ -35,6 +35,11 @@
 	</properties>
 	<dependencies>
 		<dependency>
+			<!-- Valida los tokens JWT que emite Keycloak antes de rutear. -->
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-security-oauth2-resource-server</artifactId>
+		</dependency>
+		<dependency>
 			<!-- Micrometer Tracing con Brave: cada request y cada mensaje genera spans que van a Zipkin. -->
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-zipkin</artifactId>
