@@ -87,7 +87,9 @@ services:
     ports:
       - "8180:8080"
     volumes:
-      - ./keycloak:/opt/keycloak/data/import:ro
+      - ./keycloak/realm-capypedidos.json:/opt/keycloak/data/import/realm-capypedidos.json:ro
+      # El login con los colores de Material de la tienda.
+      - ./keycloak/temas/capypedidos:/opt/keycloak/themes/capypedidos:ro
     healthcheck:
       # La imagen no trae curl: se pregunta por la salud con una conexión TCP de bash.
       test:

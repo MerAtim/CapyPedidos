@@ -1,0 +1,242 @@
+/*
+ * Material Design 3 sobre el login de Keycloak. Los colores son los del tema de Angular Material de
+ * la tienda (paleta azure), con su versión clara y oscura: light-dark() elige según el color-scheme.
+ */
+@import url('https://fonts.googleapis.com/css2?family=Roboto:wght@400;500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0');
+
+:root {
+  color-scheme: light dark;
+
+  --md-primary: light-dark(#005cbb, #abc7ff);
+  --md-on-primary: light-dark(#ffffff, #002f65);
+  --md-primary-container: light-dark(#d7e3ff, #00458f);
+  --md-on-primary-container: light-dark(#00458f, #d7e3ff);
+  --md-surface: light-dark(#faf9fd, #121316);
+  --md-surface-container-low: light-dark(#f4f3f6, #1a1b1f);
+  --md-surface-container: light-dark(#efedf0, #1f2022);
+  --md-surface-container-high: light-dark(#e9e7eb, #292a2c);
+  --md-on-surface: light-dark(#1a1b1f, #e3e2e6);
+  --md-on-surface-variant: light-dark(#44474e, #e0e2ec);
+  --md-outline: light-dark(#74777f, #8e9099);
+  --md-outline-variant: light-dark(#c4c6d0, #44474e);
+  --md-error: light-dark(#ba1a1a, #ffb4ab);
+  --md-error-container: light-dark(#ffdad6, #93000a);
+  --md-on-error-container: light-dark(#93000a, #ffdad6);
+
+  /* PatternFly, el sistema de diseño de Keycloak, toma sus colores de estas variables. */
+  --pf-v5-global--FontFamily--text: Roboto, 'Helvetica Neue', sans-serif;
+  --pf-v5-global--FontFamily--heading: Roboto, 'Helvetica Neue', sans-serif;
+  --pf-v5-global--primary-color--100: var(--md-primary);
+  --pf-v5-global--primary-color--200: var(--md-primary);
+  --pf-v5-global--link--Color: var(--md-primary);
+  --pf-v5-global--link--Color--hover: var(--md-primary);
+  --pf-v5-global--Color--100: var(--md-on-surface);
+  --pf-v5-global--Color--200: var(--md-on-surface-variant);
+  --pf-v5-global--BackgroundColor--100: var(--md-surface-container-low);
+  --pf-v5-global--BorderColor--100: var(--md-outline);
+  --pf-v5-global--danger-color--100: var(--md-error);
+  --pf-v5-global--danger-color--200: var(--md-error);
+  --keycloak-card-top-color: transparent;
+}
+
+.login-pf body {
+  background: var(--md-surface);
+  color: var(--md-on-surface);
+  font-family: var(--pf-v5-global--FontFamily--text);
+}
+
+/* Encabezado: la marca, igual que en la barra de la tienda. keycloak.v2 le fija el color con
+   !important a través de esta variable, así que se cambia la variable. */
+#kc-header-wrapper {
+  --pf-v5-global--Color--light-100: var(--md-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--md-primary);
+  font-size: 22px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+#kc-header-wrapper::before {
+  content: 'storefront';
+  font-family: 'Material Symbols Outlined';
+  font-size: 28px;
+  line-height: 1;
+}
+
+/* La tarjeta del login, como un diálogo de Material: superficie elevada y esquinas de 28 px. */
+.pf-v5-c-login__main {
+  background: var(--md-surface-container-low);
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 28px;
+  box-shadow: none;
+  overflow: hidden;
+}
+
+.pf-v5-c-login__main-header {
+  border-top: 0;
+  padding-top: 32px;
+}
+
+.pf-v5-c-title.pf-m-3xl {
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 400;
+  color: var(--md-on-surface);
+}
+
+.pf-v5-c-form__label-text {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--md-on-surface-variant);
+}
+
+/* Campos de texto delineados. */
+.pf-v5-c-form-control {
+  --pf-v5-c-form-control--BackgroundColor: transparent;
+  --pf-v5-c-form-control--Color: var(--md-on-surface);
+  --pf-v5-c-form-control--before--BorderColor: transparent;
+  --pf-v5-c-form-control--after--BorderColor: transparent;
+  --pf-v5-c-form-control--hover--after--BorderColor: transparent;
+  --pf-v5-c-form-control--focus--after--BorderColor: transparent;
+  border: 1px solid var(--md-outline);
+  border-radius: 4px;
+  min-height: 56px;
+  background: transparent;
+  transition: border-color 150ms;
+}
+
+/* PatternFly dibuja los bordes con pseudoelementos; acá el borde lo pone el propio campo. */
+.pf-v5-c-form-control::before,
+.pf-v5-c-form-control::after {
+  display: none;
+}
+
+.pf-v5-c-form-control > input:focus,
+.pf-v5-c-form-control > select:focus {
+  outline: none;
+}
+
+.pf-v5-c-form-control__toggle-icon,
+.pf-v5-c-form-control__icon {
+  color: var(--md-on-surface-variant);
+}
+
+.pf-v5-c-form-control.pf-m-error .pf-v5-c-form-control__icon {
+  color: var(--md-error);
+}
+
+.pf-v5-c-form-control:hover {
+  border-color: var(--md-on-surface);
+}
+
+.pf-v5-c-form-control:focus-within {
+  border-color: var(--md-primary);
+  box-shadow: inset 0 0 0 1px var(--md-primary);
+}
+
+.pf-v5-c-form-control > input,
+.pf-v5-c-form-control > select {
+  font-size: 16px;
+  color: var(--md-on-surface);
+  background: transparent;
+  padding-inline: 16px;
+}
+
+.pf-v5-c-form-control.pf-m-error,
+.pf-v5-c-form-control.pf-m-error:focus-within {
+  border-color: var(--md-error);
+  box-shadow: inset 0 0 0 1px var(--md-error);
+}
+
+/* El selector de idioma, más chico que un campo del formulario. */
+.pf-v5-c-login__main-header-utilities .pf-v5-c-form-control {
+  min-height: 40px;
+  border-radius: 8px;
+}
+
+.pf-v5-c-login__main-header-utilities .pf-v5-c-form-control > select {
+  font-size: 14px;
+  padding-inline: 12px 32px;
+}
+
+.pf-v5-c-login__main-header-utilities select option {
+  background: var(--md-surface-container);
+  color: var(--md-on-surface);
+}
+
+/* El botón para ver la contraseña, como un botón de ícono. */
+.pf-v5-c-input-group {
+  gap: 8px;
+  align-items: center;
+}
+
+.pf-v5-c-button.pf-m-control {
+  --pf-v5-c-button--after--BorderColor: transparent;
+  --pf-v5-c-button--m-control--BackgroundColor: transparent;
+  --pf-v5-c-button--m-control--hover--BackgroundColor: var(--md-surface-container-high);
+  --pf-v5-c-button--m-control--Color: var(--md-on-surface-variant);
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+}
+
+/* Botón principal relleno, con forma de píldora. */
+.pf-v5-c-button.pf-m-primary {
+  --pf-v5-c-button--m-primary--BackgroundColor: var(--md-primary);
+  --pf-v5-c-button--m-primary--hover--BackgroundColor: var(--md-primary);
+  --pf-v5-c-button--m-primary--focus--BackgroundColor: var(--md-primary);
+  --pf-v5-c-button--m-primary--active--BackgroundColor: var(--md-primary);
+  --pf-v5-c-button--m-primary--Color: var(--md-on-primary);
+  --pf-v5-c-button--m-primary--hover--Color: var(--md-on-primary);
+  min-height: 48px;
+  border-radius: 24px;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.1px;
+}
+
+.pf-v5-c-button.pf-m-primary:hover {
+  box-shadow: 0 1px 3px rgb(0 0 0 / 30%);
+  filter: brightness(1.08);
+}
+
+.pf-v5-c-button.pf-m-link {
+  --pf-v5-c-button--m-link--Color: var(--md-primary);
+  --pf-v5-c-button--m-link--hover--Color: var(--md-primary);
+  font-weight: 500;
+}
+
+/* Mensajes de error y avisos, con los contenedores de Material. */
+.pf-v5-c-alert {
+  --pf-v5-c-alert--BackgroundColor: var(--md-primary-container);
+  --pf-v5-c-alert__title--Color: var(--md-on-primary-container);
+  --pf-v5-c-alert__icon--Color: var(--md-on-primary-container);
+  --pf-v5-c-alert--BoxShadow: none;
+  --pf-v5-c-alert--BorderTopWidth: 0;
+  border-radius: 12px;
+}
+
+.pf-v5-c-alert.pf-m-danger {
+  --pf-v5-c-alert--BackgroundColor: var(--md-error-container);
+  --pf-v5-c-alert__title--Color: var(--md-on-error-container);
+  --pf-v5-c-alert__icon--Color: var(--md-on-error-container);
+}
+
+.pf-v5-c-helper-text__item.pf-m-error,
+.kc-feedback-text {
+  color: var(--md-error);
+}
+
+.pf-v5-c-check__input {
+  accent-color: var(--md-primary);
+}
+
+.pf-v5-c-login__main-footer-band {
+  border-top: 1px solid var(--md-outline-variant);
+  color: var(--md-on-surface-variant);
+}

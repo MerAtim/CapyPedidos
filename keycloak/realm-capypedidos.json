@@ -1,6 +1,7 @@
 {
   "realm": "capypedidos",
   "displayName": "CapyPedidos",
+  "loginTheme": "capypedidos",
   "enabled": true,
   "internationalizationEnabled": true,
   "supportedLocales": ["es", "en"],
