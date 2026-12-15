@@ -205,6 +205,24 @@
   filter: brightness(1.08);
 }
 
+/* Botón secundario, como el de "Revisar mis datos": delineado de Material, con forma de píldora. */
+.pf-v5-c-button.pf-m-secondary {
+  --pf-v5-c-button--after--BorderColor: transparent;
+  --pf-v5-c-button--m-secondary--Color: var(--md-primary);
+  --pf-v5-c-button--m-secondary--hover--Color: var(--md-primary);
+  --pf-v5-c-button--m-secondary--BackgroundColor: transparent;
+  --pf-v5-c-button--m-secondary--hover--BackgroundColor: light-dark(#005cbb14, #abc7ff14);
+  min-height: 48px;
+  border: 1px solid var(--md-outline);
+  border-radius: 24px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.pf-v5-c-button.pf-m-secondary::after {
+  display: none;
+}
+
 .pf-v5-c-button.pf-m-link {
   --pf-v5-c-button--m-link--Color: var(--md-primary);
   --pf-v5-c-button--m-link--hover--Color: var(--md-primary);
