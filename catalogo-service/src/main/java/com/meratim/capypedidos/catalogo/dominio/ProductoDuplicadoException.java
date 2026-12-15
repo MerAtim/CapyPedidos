@@ -2,27 +2,33 @@ package com.meratim.capypedidos.catalogo.dominio;
 
 import java.util.Optional;
 
-/** Ya hay un producto con ese nombre: para sumar unidades se repone su stock, no se crea otro. */
+/**
+ * Ya hay un producto con ese nombre: para sumar unidades se repone su stock, y si estaba dado de
+ * baja se reactiva. No se crea otro.
+ */
 public class ProductoDuplicadoException extends RuntimeException {
 
-    private final String idExistente;
+    private final Producto existente;
 
     /** Cuando se sabe cuál es el producto que ya existe. */
     public ProductoDuplicadoException(Producto existente) {
-        this(existente.nombre(), existente.id());
+        super(mensaje(existente.nombre(), existente.activo()));
+        this.existente = existente;
     }
 
     /** Cuando lo frenó el índice único y no se sabe cuál es el otro. */
     public ProductoDuplicadoException(String nombre) {
-        this(nombre, null);
+        super(mensaje(nombre, true));
+        this.existente = null;
     }
 
-    private ProductoDuplicadoException(String nombre, String idExistente) {
-        super("Ya hay un producto llamado " + nombre + " en el catálogo. Para sumar unidades, reponé su stock.");
-        this.idExistente = idExistente;
+    private static String mensaje(String nombre, boolean activo) {
+        return activo
+                ? "Ya hay un producto llamado " + nombre + " en el catálogo. Para sumar unidades, reponé su stock."
+                : "Ya hay un producto llamado " + nombre + ", dado de baja. Reactivalo en lugar de crear otro.";
     }
 
-    public Optional<String> idExistente() {
-        return Optional.ofNullable(idExistente);
+    public Optional<Producto> existente() {
+        return Optional.ofNullable(existente);
     }
 }

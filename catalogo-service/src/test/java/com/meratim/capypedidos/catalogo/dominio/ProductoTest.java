@@ -24,6 +24,25 @@ class ProductoTest {
     }
 
     @Test
+    void editarValidaLosDatosNuevosYConservaElStock() {
+        var producto = new Producto("p1", "Yerba", null, new BigDecimal("4500.00"), 7, true);
+
+        assertThat(producto.editar("Yerba mate", "1 kg", new BigDecimal("4800.00")))
+                .isEqualTo(new Producto("p1", "Yerba mate", "1 kg", new BigDecimal("4800.00"), 7, true));
+        assertThatThrownBy(() -> producto.editar("Yerba", null, BigDecimal.ZERO))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void seDaDeBajaYSeReactivaSinPerderSusDatos() {
+        var producto = Producto.nuevo("Yerba", null, new BigDecimal("4500.00"), 7);
+
+        assertThat(producto.activo()).isTrue();
+        assertThat(producto.darDeBaja().activo()).isFalse();
+        assertThat(producto.darDeBaja().reactivar()).isEqualTo(producto);
+    }
+
+    @Test
     void rechazaUnPrecioCeroONegativo() {
         assertThatThrownBy(() -> Producto.nuevo("Yerba", null, BigDecimal.ZERO, 1))
                 .isInstanceOf(IllegalArgumentException.class)

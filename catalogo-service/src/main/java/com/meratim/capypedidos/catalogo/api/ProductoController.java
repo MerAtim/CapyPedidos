@@ -13,9 +13,11 @@ import java.util.List;
 import java.util.Set;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -67,12 +69,66 @@ class ProductoController {
         return ProductoResponse.desde(catalogo.reponer(id, reposicion.cantidad()));
     }
 
+    @Operation(summary = "Editar un producto", description = "Solo para administradores. Cambia nombre, "
+            + "descripción y precio; el stock se repone aparte. Los pedidos ya hechos conservan su precio.")
+    @SecurityRequirement(name = OpenApiConfig.KEYCLOAK)
+    @ApiResponse(responseCode = "200", description = "Producto actualizado")
+    @ApiResponse(responseCode = "400", description = "Datos inválidos",
+            content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "401", description = "Falta el token o no es válido", content = @Content)
+    @ApiResponse(responseCode = "403", description = "El usuario no es administrador", content = @Content)
+    @ApiResponse(responseCode = "404", description = "No existe un producto con ese id",
+            content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "409", description = "El nombre nuevo es el de otro producto",
+            content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    @PutMapping("/{id}")
+    ProductoResponse editar(@PathVariable String id, @Valid @RequestBody EditarProductoRequest datos) {
+        return ProductoResponse.desde(catalogo.editar(id, datos.nombre(), datos.descripcion(), datos.precio()));
+    }
+
+    /** La baja es un recurso, como la cancelación de un pedido: un POST la crea y un DELETE la deshace. */
+    @Operation(summary = "Dar de baja un producto", description = "Solo para administradores. Deja de "
+            + "aparecer en el catálogo y no se puede comprar; los pedidos que ya lo tienen lo siguen mostrando.")
+    @SecurityRequirement(name = OpenApiConfig.KEYCLOAK)
+    @ApiResponse(responseCode = "200", description = "Producto dado de baja")
+    @ApiResponse(responseCode = "401", description = "Falta el token o no es válido", content = @Content)
+    @ApiResponse(responseCode = "403", description = "El usuario no es administrador", content = @Content)
+    @ApiResponse(responseCode = "404", description = "No existe un producto con ese id",
+            content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    @PostMapping("/{id}/baja")
+    ProductoResponse darDeBaja(@PathVariable String id) {
+        return ProductoResponse.desde(catalogo.darDeBaja(id));
+    }
+
+    @Operation(summary = "Reactivar un producto", description = "Solo para administradores. Vuelve al catálogo.")
+    @SecurityRequirement(name = OpenApiConfig.KEYCLOAK)
+    @ApiResponse(responseCode = "200", description = "Producto reactivado")
+    @ApiResponse(responseCode = "401", description = "Falta el token o no es válido", content = @Content)
+    @ApiResponse(responseCode = "403", description = "El usuario no es administrador", content = @Content)
+    @ApiResponse(responseCode = "404", description = "No existe un producto con ese id",
+            content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    @DeleteMapping("/{id}/baja")
+    ProductoResponse reactivar(@PathVariable String id) {
+        return ProductoResponse.desde(catalogo.reactivar(id));
+    }
+
+    @Operation(summary = "Listar los productos dados de baja", description = "Solo para administradores.")
+    @SecurityRequirement(name = OpenApiConfig.KEYCLOAK)
+    @ApiResponse(responseCode = "200", description = "Productos dados de baja")
+    @ApiResponse(responseCode = "401", description = "Falta el token o no es válido", content = @Content)
+    @ApiResponse(responseCode = "403", description = "El usuario no es administrador", content = @Content)
+    @GetMapping("/dados-de-baja")
+    List<ProductoResponse> dadosDeBaja() {
+        return catalogo.listarDadosDeBaja().stream().map(ProductoResponse::desde).toList();
+    }
+
     /**
      * Sin parámetros lista todo el catálogo. Con {@code ?ids=a,b,c} devuelve solo esos productos,
      * para que otro servicio resuelva varios en una sola llamada; los que no existen no aparecen.
      */
-    @Operation(summary = "Listar productos", description = "Sin parámetros devuelve todo el catálogo. Con ids, "
-            + "solo esos productos; los que no existen se omiten, sin error.")
+    @Operation(summary = "Listar productos", description = "Sin parámetros devuelve el catálogo, sin los "
+            + "productos dados de baja. Con ids, esos productos aunque estén dados de baja, para mostrar pedidos "
+            + "viejos; los que no existen se omiten, sin error.")
     @ApiResponse(responseCode = "200", description = "Productos encontrados")
     @GetMapping
     List<ProductoResponse> listar(

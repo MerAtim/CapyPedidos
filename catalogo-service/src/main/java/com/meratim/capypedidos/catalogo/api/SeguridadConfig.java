@@ -25,6 +25,7 @@ class SeguridadConfig {
                         .requestMatchers("/actuator/health/**", "/actuator/info", "/v3/api-docs/**",
                                 "/swagger-ui/**", "/swagger-ui.html", "/error").permitAll()
                         // Pedidos consulta precios y stock por acá sin token: es información pública.
+                        .requestMatchers(HttpMethod.GET, "/api/productos/dados-de-baja").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/productos/**").permitAll()
                         .requestMatchers("/api/productos/**").hasRole("ADMIN")
                         .anyRequest().denyAll())

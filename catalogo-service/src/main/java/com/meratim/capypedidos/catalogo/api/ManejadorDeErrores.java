@@ -19,8 +19,11 @@ class ManejadorDeErrores {
     @ExceptionHandler(ProductoDuplicadoException.class)
     ProblemDetail duplicado(ProductoDuplicadoException e) {
         var problema = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
-        // Con el id, la tienda puede ofrecer reponer el producto que ya existe.
-        e.idExistente().ifPresent(id -> problema.setProperty("idExistente", id));
+        // Con el id, la tienda puede ofrecer reponer el producto que ya existe, o reactivarlo.
+        e.existente().ifPresent(existente -> {
+            problema.setProperty("idExistente", existente.id());
+            problema.setProperty("existenteDadoDeBaja", !existente.activo());
+        });
         return problema;
     }
 

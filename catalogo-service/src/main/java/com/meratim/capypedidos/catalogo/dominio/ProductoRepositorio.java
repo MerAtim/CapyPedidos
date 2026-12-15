@@ -11,16 +11,28 @@ public interface ProductoRepositorio {
 
     Optional<Producto> buscarPorId(String id);
 
-    List<Producto> listar();
+    /** Los que se venden: lo que ve cualquiera en el catálogo. */
+    List<Producto> listarActivos();
+
+    List<Producto> listarDadosDeBaja();
+
+    /**
+     * Guarda los datos que cambia un administrador (nombre, descripción, precio y si está activo)
+     * sin tocar el stock: así no pisa lo que reservan los pedidos mientras tanto.
+     *
+     * @return el producto actualizado, o vacío si no existe
+     * @throws ProductoDuplicadoException si el nombre nuevo es el de otro producto
+     */
+    Optional<Producto> actualizarSinTocarStock(Producto producto);
 
     /** Devuelve los que existen; los ids que no existen simplemente no aparecen. */
     List<Producto> buscarPorIds(Collection<String> ids);
 
     /**
-     * Resta stock solo si alcanza, en una sola operación atómica: nunca deja stock negativo,
-     * aunque dos pedidos compitan por el mismo producto.
+     * Resta stock solo si alcanza y el producto sigue activo, en una sola operación atómica: nunca
+     * deja stock negativo, aunque dos pedidos compitan por el mismo producto.
      *
-     * @return {@code false} si no había stock suficiente o el producto no existe
+     * @return {@code false} si no había stock suficiente, se dio de baja o no existe
      */
     boolean descontarStock(String id, int cantidad);
 

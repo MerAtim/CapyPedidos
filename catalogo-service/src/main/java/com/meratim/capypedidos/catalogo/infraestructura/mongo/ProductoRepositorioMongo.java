@@ -63,9 +63,34 @@ class ProductoRepositorioMongo implements ProductoRepositorio {
         return mongo.findById(id).map(ProductoDocumento::aDominio);
     }
 
+    /** Los productos guardados antes de que existiera la baja no tienen el campo: están activos. */
+    private static Criteria activos() {
+        return Criteria.where("activo").ne(false);
+    }
+
     @Override
-    public List<Producto> listar() {
-        return mongo.findAll().stream().map(ProductoDocumento::aDominio).toList();
+    public List<Producto> listarActivos() {
+        return plantilla.find(Query.query(activos()), ProductoDocumento.class).stream()
+                .map(ProductoDocumento::aDominio).toList();
+    }
+
+    @Override
+    public List<Producto> listarDadosDeBaja() {
+        return plantilla.find(Query.query(Criteria.where("activo").is(false)), ProductoDocumento.class).stream()
+                .map(ProductoDocumento::aDominio).toList();
+    }
+
+    @Override
+    public Optional<Producto> actualizarSinTocarStock(Producto producto) {
+        var datos = new Update().set("nombre", producto.nombre()).set("descripcion", producto.descripcion())
+                .set("precio", producto.precio()).set("activo", producto.activo());
+        try {
+            var actualizado = plantilla.findAndModify(Query.query(Criteria.where("_id").is(producto.id())), datos,
+                    FindAndModifyOptions.options().returnNew(true), ProductoDocumento.class);
+            return Optional.ofNullable(actualizado).map(ProductoDocumento::aDominio);
+        } catch (DuplicateKeyException e) {
+            throw new ProductoDuplicadoException(producto.nombre());
+        }
     }
 
     @Override
@@ -76,7 +101,8 @@ class ProductoRepositorioMongo implements ProductoRepositorio {
     /** El filtro {@code stock >= cantidad} y el descuento van en la misma operación de MongoDB. */
     @Override
     public boolean descontarStock(String id, int cantidad) {
-        var conStockSuficiente = Query.query(Criteria.where("_id").is(id).and("stock").gte(cantidad));
+        var conStockSuficiente = Query.query(Criteria.where("_id").is(id).and("stock").gte(cantidad)
+                .andOperator(activos()));
         var resultado = plantilla.updateFirst(conStockSuficiente, new Update().inc("stock", -cantidad),
                 ProductoDocumento.class);
         return resultado.getModifiedCount() == 1;

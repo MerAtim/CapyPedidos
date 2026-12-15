@@ -121,6 +121,9 @@ public class ReservaDeStockService {
         if (producto == null) {
             return Optional.of("No existe el producto " + productoId);
         }
+        if (!producto.activo()) {
+            return Optional.of(producto.nombre() + " ya no se vende");
+        }
         if (producto.stock() < pedido) {
             return Optional.of("Stock insuficiente de %s: se pidieron %d y hay %d"
                     .formatted(producto.nombre(), pedido, producto.stock()));

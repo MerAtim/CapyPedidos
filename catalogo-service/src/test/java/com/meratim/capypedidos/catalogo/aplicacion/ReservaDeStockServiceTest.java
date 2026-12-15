@@ -79,6 +79,18 @@ class ReservaDeStockServiceTest {
     }
 
     @Test
+    void rechazaSiElProductoSeDioDeBaja() {
+        productos.datos.put("yerba", productos.datos.get("yerba").darDeBaja());
+        var pedido = UUID.randomUUID();
+
+        servicio.reservar(pedido, List.of(new Reserva.Linea("yerba", 1)));
+
+        assertThat(productos.stock("yerba")).isEqualTo(10);
+        assertThat(reservas.buscar(pedido)).get().extracting(Reserva::motivo).asString()
+                .contains("Yerba ya no se vende");
+    }
+
+    @Test
     void sumaLasLineasDelMismoProductoAntesDeComparar() {
         var pedido = UUID.randomUUID();
 
@@ -156,7 +168,7 @@ class ReservaDeStockServiceTest {
         boolean robarAntesDeDescontar;
 
         void agregar(String id, String nombre, int stock) {
-            datos.put(id, new Producto(id, nombre, null, new BigDecimal("100.00"), stock));
+            datos.put(id, new Producto(id, nombre, null, new BigDecimal("100.00"), stock, true));
         }
 
         int stock(String id) {
@@ -166,11 +178,10 @@ class ReservaDeStockServiceTest {
         @Override
         public boolean descontarStock(String id, int cantidad) {
             var producto = datos.get(id);
-            if (robarAntesDeDescontar || producto == null || producto.stock() < cantidad) {
+            if (robarAntesDeDescontar || producto == null || !producto.activo() || producto.stock() < cantidad) {
                 return false;
             }
-            datos.put(id, new Producto(id, producto.nombre(), producto.descripcion(), producto.precio(),
-                    producto.stock() - cantidad));
+            datos.put(id, producto.conStock(producto.stock() - cantidad));
             return true;
         }
 
@@ -180,8 +191,7 @@ class ReservaDeStockServiceTest {
             if (producto == null) {
                 return false;
             }
-            datos.put(id, new Producto(id, producto.nombre(), producto.descripcion(), producto.precio(),
-                    producto.stock() + cantidad));
+            datos.put(id, producto.conStock(producto.stock() + cantidad));
             return true;
         }
 
@@ -211,8 +221,18 @@ class ReservaDeStockServiceTest {
         }
 
         @Override
-        public List<Producto> listar() {
-            return List.copyOf(datos.values());
+        public List<Producto> listarActivos() {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public List<Producto> listarDadosDeBaja() {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public Optional<Producto> actualizarSinTocarStock(Producto producto) {
+            throw new UnsupportedOperationException();
         }
     }
 

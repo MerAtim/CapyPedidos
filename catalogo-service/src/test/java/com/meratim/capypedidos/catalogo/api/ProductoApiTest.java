@@ -189,6 +189,101 @@ class ProductoApiTest {
     }
 
     @Test
+    void editaNombreDescripcionYPrecioSinTocarElStock() throws Exception {
+        String id = crearProducto("Mate de algarrobo", "9000.00");
+
+        assertThat(mvc.put().uri("/api/productos/{id}", id).with(ADMIN)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"nombre": "Mate de algarrobo torneado", "descripcion": "Con virola", "precio": 9500}
+                        """))
+                .hasStatusOk()
+                .bodyJson()
+                .satisfies(json -> {
+                    json.assertThat().extractingPath("$.nombre").isEqualTo("Mate de algarrobo torneado");
+                    json.assertThat().extractingPath("$.precio").isEqualTo(9500);
+                    json.assertThat().extractingPath("$.stock").isEqualTo(5);
+                });
+    }
+
+    @Test
+    void editarNoDejaPonerElNombreDeOtroProductoPeroSiConservarElPropio() throws Exception {
+        crearProducto("Canasta matera", "25000.00");
+        String id = crearProducto("Canasta de mimbre", "20000.00");
+
+        assertThat(mvc.put().uri("/api/productos/{id}", id).with(ADMIN)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"nombre": "canasta MATERA", "precio": 20000}
+                        """))
+                .hasStatus(HttpStatus.CONFLICT);
+        assertThat(mvc.put().uri("/api/productos/{id}", id).with(ADMIN)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"nombre": "Canasta de mimbre", "precio": 21000}
+                        """))
+                .hasStatusOk();
+    }
+
+    @Test
+    void unProductoDadoDeBajaSaleDelCatalogoPeroSigueEncontrandosePorSuId() throws Exception {
+        String id = crearProducto("Yerbera de lata", "7000.00");
+
+        assertThat(mvc.post().uri("/api/productos/{id}/baja", id).with(ADMIN)).hasStatusOk()
+                .bodyJson().extractingPath("$.activo").isEqualTo(false);
+
+        assertThat(mvc.get().uri("/api/productos")).bodyJson()
+                .extractingPath("$[*].id").asArray().doesNotContain(id);
+        assertThat(mvc.get().uri("/api/productos/dados-de-baja").with(ADMIN)).bodyJson()
+                .extractingPath("$[*].id").asArray().contains(id);
+        assertThat(mvc.get().uri("/api/productos?ids={id}", id)).bodyJson()
+                .extractingPath("$[*].id").asArray().containsExactly(id);
+    }
+
+    @Test
+    void reactivarDevuelveElProductoAlCatalogo() throws Exception {
+        String id = crearProducto("Azucarera de cerámica", "8000.00");
+        mvc.post().uri("/api/productos/{id}/baja", id).with(ADMIN).exchange();
+
+        assertThat(mvc.delete().uri("/api/productos/{id}/baja", id).with(ADMIN)).hasStatusOk()
+                .bodyJson().extractingPath("$.activo").isEqualTo(true);
+        assertThat(mvc.get().uri("/api/productos")).bodyJson()
+                .extractingPath("$[*].id").asArray().contains(id);
+    }
+
+    @Test
+    void crearConElNombreDeUnProductoDadoDeBajaSugiereReactivarlo() throws Exception {
+        String id = crearProducto("Bombilla de caña", "3000.00");
+        mvc.post().uri("/api/productos/{id}/baja", id).with(ADMIN).exchange();
+
+        var respuesta = mvc.post().uri("/api/productos").with(ADMIN)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"nombre": "Bombilla de caña", "precio": 3000, "stock": 1}
+                        """)
+                .exchange();
+
+        assertThat(respuesta).hasStatus(HttpStatus.CONFLICT);
+        assertThat(respuesta).bodyJson().extractingPath("$.detail").asString().contains("Reactivalo");
+        assertThat(respuesta).bodyJson().extractingPath("$.existenteDadoDeBaja").isEqualTo(true);
+    }
+
+    @Test
+    void soloUnAdministradorVeLosDadosDeBajaYPuedeDarDeBaja() throws Exception {
+        String id = crearProducto("Termo de 500 ml", "15000.00");
+
+        assertThat(mvc.get().uri("/api/productos/dados-de-baja")).hasStatus(HttpStatus.UNAUTHORIZED);
+        assertThat(mvc.get().uri("/api/productos/dados-de-baja").with(como("id-de-clara", "CLIENTE")))
+                .hasStatus(HttpStatus.FORBIDDEN);
+        assertThat(mvc.post().uri("/api/productos/{id}/baja", id).with(como("id-de-clara", "CLIENTE")))
+                .hasStatus(HttpStatus.FORBIDDEN);
+        assertThat(mvc.put().uri("/api/productos/{id}", id).with(como("id-de-clara", "CLIENTE"))
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"nombre": "Termo", "precio": 1}
+                        """)).hasStatus(HttpStatus.FORBIDDEN);
+    }
+
+    @Test
     void unClienteNoPuedeCrearProductos() {
         assertThat(mvc.post().uri("/api/productos").with(como("id-de-clara", "CLIENTE"))
                 .contentType(MediaType.APPLICATION_JSON).content("""
