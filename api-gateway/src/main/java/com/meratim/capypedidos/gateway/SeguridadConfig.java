@@ -34,6 +34,7 @@ class SeguridadConfig {
                         // Swagger UI y la documentación de cada servicio son públicos.
                         .pathMatchers("/swagger-ui.html", "/swagger-ui/**", "/webjars/**", "/v3/api-docs/**",
                                 "/docs/**").permitAll()
+                        .pathMatchers(HttpMethod.GET, "/api/productos/dados-de-baja").hasRole("ADMIN")
                         .pathMatchers(HttpMethod.GET, "/api/productos/**").permitAll()
                         .pathMatchers("/api/productos/**").hasRole("ADMIN")
                         // Solo un cliente crea pedidos; un administrador los ve y los cancela.

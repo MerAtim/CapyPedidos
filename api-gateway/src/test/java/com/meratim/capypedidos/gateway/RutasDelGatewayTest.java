@@ -121,6 +121,17 @@ class RutasDelGatewayTest {
     }
 
     @Test
+    void soloUnAdministradorVeLosProductosDadosDeBaja() throws Exception {
+        CATALOGO.stubFor(get("/api/productos/dados-de-baja").willReturn(okJson("[]")));
+
+        assertThat(pedir("/api/productos/dados-de-baja").statusCode()).isEqualTo(401);
+        assertThat(pedir("/api/productos/dados-de-baja", TokensDePrueba.de("clara", "CLIENTE")).statusCode())
+                .isEqualTo(403);
+        assertThat(pedir("/api/productos/dados-de-baja", TokensDePrueba.de("admin", "ADMIN")).statusCode())
+                .isEqualTo(200);
+    }
+
+    @Test
     void soloUnClienteCreaPedidos() throws Exception {
         PEDIDOS.stubFor(post("/api/pedidos").willReturn(okJson("{\"id\": \"x2\"}")));
 
