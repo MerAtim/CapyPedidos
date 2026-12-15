@@ -36,6 +36,8 @@ class SeguridadConfig {
                                 "/docs/**").permitAll()
                         .pathMatchers(HttpMethod.GET, "/api/productos/**").permitAll()
                         .pathMatchers("/api/productos/**").hasRole("ADMIN")
+                        // Solo un cliente crea pedidos; un administrador los ve y los cancela.
+                        .pathMatchers(HttpMethod.POST, "/api/pedidos").hasRole("CLIENTE")
                         .pathMatchers("/api/pedidos/**").hasAnyRole("CLIENTE", "ADMIN")
                         .anyExchange().denyAll())
                 .oauth2ResourceServer(servidor -> servidor.jwt(jwt -> jwt

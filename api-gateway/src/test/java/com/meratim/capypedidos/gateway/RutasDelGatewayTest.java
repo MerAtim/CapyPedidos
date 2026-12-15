@@ -121,6 +121,17 @@ class RutasDelGatewayTest {
     }
 
     @Test
+    void soloUnClienteCreaPedidos() throws Exception {
+        PEDIDOS.stubFor(post("/api/pedidos").willReturn(okJson("{\"id\": \"x2\"}")));
+
+        assertThat(enviar("/api/pedidos", TokensDePrueba.de("admin", "ADMIN")).statusCode()).isEqualTo(403);
+        PEDIDOS.verify(0, postRequestedFor(urlPathEqualTo("/api/pedidos")));
+
+        assertThat(enviar("/api/pedidos", TokensDePrueba.de("clara", "CLIENTE")).statusCode()).isEqualTo(200);
+        PEDIDOS.verify(1, postRequestedFor(urlPathEqualTo("/api/pedidos")));
+    }
+
+    @Test
     void unUsuarioSinRolDeClienteNoPuedePedir() throws Exception {
         assertThat(pedir("/api/pedidos", TokensDePrueba.de("sin-rol")).statusCode()).isEqualTo(403);
     }
