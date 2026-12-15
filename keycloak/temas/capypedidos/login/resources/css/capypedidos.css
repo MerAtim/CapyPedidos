@@ -229,24 +229,43 @@
   font-weight: 500;
 }
 
-/* Mensajes de error y avisos, con los contenedores de Material. */
+/* Mensajes de error y avisos, con los contenedores de Material: cada tipo con su fondo y su texto. */
 .pf-v5-c-alert {
-  --pf-v5-c-alert--BackgroundColor: var(--md-primary-container);
-  --pf-v5-c-alert__title--Color: var(--md-on-primary-container);
-  --pf-v5-c-alert__icon--Color: var(--md-on-primary-container);
+  --alerta-fondo: var(--md-primary-container);
+  --alerta-texto: var(--md-on-primary-container);
   --pf-v5-c-alert--BoxShadow: none;
   --pf-v5-c-alert--BorderTopWidth: 0;
   border-radius: 12px;
 }
 
 .pf-v5-c-alert.pf-m-danger {
-  --pf-v5-c-alert--BackgroundColor: var(--md-error-container);
-  --pf-v5-c-alert__title--Color: var(--md-on-error-container);
-  --pf-v5-c-alert__icon--Color: var(--md-on-error-container);
+  --alerta-fondo: var(--md-error-container);
+  --alerta-texto: var(--md-on-error-container);
 }
 
-.pf-v5-c-helper-text__item.pf-m-error,
-.kc-feedback-text {
+.pf-v5-c-alert.pf-m-success {
+  --alerta-fondo: light-dark(#c2efc6, #0b5220);
+  --alerta-texto: light-dark(#0b5220, #c2efc6);
+}
+
+.pf-v5-c-alert.pf-m-warning {
+  --alerta-fondo: light-dark(#ffdea6, #5c4300);
+  --alerta-texto: light-dark(#5c4300, #ffdea6);
+}
+
+/* PatternFly le da un fondo claro fijo a los avisos dentro del formulario: se reemplaza por el del tipo. */
+.pf-v5-c-alert,
+.pf-v5-c-alert.pf-m-inline {
+  background-color: var(--alerta-fondo);
+}
+
+.pf-v5-c-alert .pf-v5-c-alert__title,
+.pf-v5-c-alert .pf-v5-c-alert__icon,
+.pf-v5-c-alert .kc-feedback-text {
+  color: var(--alerta-texto);
+}
+
+.pf-v5-c-helper-text__item.pf-m-error {
   color: var(--md-error);
 }
 
