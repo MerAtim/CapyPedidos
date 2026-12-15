@@ -143,7 +143,7 @@ Los usuarios inician sesión en **Keycloak**, un servidor de identidad que emite
 | --- | --- |
 | Cualquiera, sin iniciar sesión | Ver el catálogo |
 | `CLIENTE` | Hacer pedidos, y ver y cancelar **solo los suyos** |
-| `ADMIN` | Crear productos y reponer su stock, y ver y cancelar los pedidos de todos. No compra: para eso se usa una cuenta de cliente |
+| `ADMIN` | Crear, editar, reponer y dar de baja productos, y ver y cancelar los pedidos de todos. No compra: para eso se usa una cuenta de cliente |
 
 * **El gateway valida primero:** un request sin permiso se corta en la entrada y no llega a ningún servicio. El token sigue viaje en el encabezado `Authorization`.
 * **Cada servicio vuelve a validar** (defensa en profundidad): si alguien llega a pedidos o al catálogo sin pasar por el gateway, igual necesita un token válido.
@@ -160,7 +160,9 @@ La tienda está hecha con **Angular 22 y Angular Material**, la implementación 
 
 * **Catálogo y carrito:** el catálogo es público; para comprar hay que iniciar sesión. El carrito se guarda en el navegador, así que sobrevive al ir y volver del login de Keycloak.
 * **La saga, en vivo:** el pedido se crea pendiente y la reserva de stock pasa después, por Kafka. "Mis pedidos" vuelve a consultar mientras quede alguno pendiente, y se ve cómo pasa a confirmado, o a rechazado con el motivo, sin recargar la página.
-* **Lo que muestra depende del rol:** un administrador ve los pedidos de todos, da de alta productos y repone stock desde cada tarjeta, sin carrito. Si el alta repite el nombre de un producto, la tienda ofrece reponer ese producto. Con pocas unidades, la tarjeta avisa cuántas quedan.
+* **Lo que muestra depende del rol:** un administrador ve los pedidos de todos, da de alta productos, y repone, edita o da de baja cada uno desde su tarjeta, sin carrito.
+* **Dar de baja no borra:** el producto sale del catálogo y ya no se puede comprar, pero los pedidos que lo tienen lo siguen mostrando. Se puede deshacer desde el aviso o reactivar después, desde la lista de dados de baja. Pedidos rechaza un producto dado de baja al crear el pedido, y el catálogo lo vuelve a controlar al reservar el stock, por si se dio de baja en el medio.
+* **Editar no toca el stock:** cambia nombre, descripción y precio; el stock cambia solo con reposiciones y pedidos, así no se pisan. Los pedidos ya hechos guardan el precio con el que se compró. Si el alta repite el nombre de un producto, la tienda ofrece reponer ese producto. Con pocas unidades, la tarjeta avisa cuántas quedan.
 * **Modo oscuro:** claro, oscuro o el del sistema, desde un botón de la barra. Material 3 trae los dos juegos de colores, así que cambiar de modo es cambiar el `color-scheme` de la página.
 * **Cuenta propia en un paso:** el login permite registrarse o entrar con GitHub, Google o Microsoft (ver [cómo prenderlos](#crear-una-cuenta-o-entrar-con-github-google-o-microsoft)).
 * **El login también es Material:** Keycloak usa un tema propio ([`keycloak/temas/capypedidos`](keycloak/temas/capypedidos)) con los mismos colores, tipografía y formas que la tienda, y respeta el modo elegido: la tienda lo guarda en una cookie de `localhost`, que también le llega a Keycloak en el puerto 8180.
@@ -253,6 +255,13 @@ curl -i -X POST http://localhost:8080/api/productos \
 # responde 409, sin distinguir mayúsculas, acentos ni espacios de más, con el id del existente.
 curl -X POST http://localhost:8080/api/productos/<id-del-producto>/reposiciones \
   -H "Authorization: Bearer $ADMIN" -H "Content-Type: application/json" -d '{"cantidad": 20}'
+
+# Editar (sin tocar el stock), dar de baja y reactivar
+curl -X PUT http://localhost:8080/api/productos/<id-del-producto> \
+  -H "Authorization: Bearer $ADMIN" -H "Content-Type: application/json" \
+  -d '{"nombre": "Yerba mate", "descripcion": "1 kg, con palo", "precio": 4800}'
+curl -X POST http://localhost:8080/api/productos/<id-del-producto>/baja -H "Authorization: Bearer $ADMIN"
+curl -X DELETE http://localhost:8080/api/productos/<id-del-producto>/baja -H "Authorization: Bearer $ADMIN"
 
 # Ver el catálogo no requiere token
 curl http://localhost:8080/api/productos
