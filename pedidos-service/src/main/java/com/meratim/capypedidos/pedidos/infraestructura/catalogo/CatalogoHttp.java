@@ -43,7 +43,8 @@ class CatalogoHttp implements Catalogo {
         var protegida = Retry.decorateSupplier(reintento, CircuitBreaker.decorateSupplier(circuitBreaker, llamada));
         try {
             return protegida.get().stream()
-                    .map(p -> new ProductoCatalogo(p.id(), p.nombre(), p.precio(), p.stock()))
+                    .map(p -> new ProductoCatalogo(p.id(), p.nombre(), p.precio(), p.stock(),
+                            !Boolean.FALSE.equals(p.activo())))
                     .toList();
         } catch (FeignException | CallNotPermittedException e) {
             throw new CatalogoNoDisponibleException(e);

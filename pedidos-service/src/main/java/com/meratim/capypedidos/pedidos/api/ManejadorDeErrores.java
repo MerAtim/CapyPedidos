@@ -2,6 +2,7 @@ package com.meratim.capypedidos.pedidos.api;
 
 import com.meratim.capypedidos.pedidos.aplicacion.CatalogoNoDisponibleException;
 import com.meratim.capypedidos.pedidos.aplicacion.ProductosInexistentesException;
+import com.meratim.capypedidos.pedidos.aplicacion.ProductosNoDisponiblesException;
 import com.meratim.capypedidos.pedidos.aplicacion.StockInsuficienteException;
 import com.meratim.capypedidos.pedidos.dominio.PedidoNoEncontradoException;
 import com.meratim.capypedidos.pedidos.dominio.TransicionInvalidaException;
@@ -21,6 +22,11 @@ class ManejadorDeErrores {
 
     @ExceptionHandler(ProductosInexistentesException.class)
     ProblemDetail productosInexistentes(ProductosInexistentesException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, e.getMessage());
+    }
+
+    @ExceptionHandler(ProductosNoDisponiblesException.class)
+    ProblemDetail productosNoDisponibles(ProductosNoDisponiblesException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, e.getMessage());
     }
 

@@ -68,6 +68,14 @@ public class PedidoService {
         if (!inexistentes.isEmpty()) {
             throw new ProductosInexistentesException(inexistentes);
         }
+        // Es un aviso temprano: el catálogo vuelve a controlarlo al reservar, por si se da de baja en el medio.
+        var dadosDeBaja = productos.values().stream()
+                .filter(producto -> !producto.disponible())
+                .map(ProductoCatalogo::nombre)
+                .collect(Collectors.toCollection(TreeSet::new));
+        if (!dadosDeBaja.isEmpty()) {
+            throw new ProductosNoDisponiblesException(dadosDeBaja);
+        }
 
         var items = lineas.stream().map(linea -> {
             var producto = productos.get(linea.productoId());

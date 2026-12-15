@@ -8,12 +8,14 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.stubbing.Scenario;
 import com.meratim.capypedidos.pedidos.TestcontainersConfiguration;
 import com.meratim.capypedidos.pedidos.aplicacion.Catalogo;
 import com.meratim.capypedidos.pedidos.aplicacion.CatalogoNoDisponibleException;
+import com.meratim.capypedidos.pedidos.aplicacion.ProductoCatalogo;
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
@@ -80,6 +82,19 @@ class CatalogoHttpTest {
         assertThat(CATALOGO.getAllServeEvents()).hasSize(1);
         assertThat(CATALOGO.getAllServeEvents().getFirst().getRequest().queryParameter("ids").values())
                 .containsExactlyInAnyOrder("p1", "p2");
+    }
+
+    @Test
+    void sabeSiUnProductoSeDioDeBaja() {
+        CATALOGO.stubFor(get(urlPathEqualTo("/api/productos")).willReturn(okJson("""
+                [{"id": "p1", "nombre": "Yerba", "precio": 4500.50, "stock": 10, "activo": false},
+                 {"id": "p2", "nombre": "Mate", "precio": 12000, "stock": 3}]
+                """)));
+
+        var productos = catalogo.buscar(List.of("p1", "p2"));
+
+        assertThat(productos).extracting(ProductoCatalogo::id, ProductoCatalogo::disponible)
+                .containsExactlyInAnyOrder(tuple("p1", false), tuple("p2", true));
     }
 
     @Test

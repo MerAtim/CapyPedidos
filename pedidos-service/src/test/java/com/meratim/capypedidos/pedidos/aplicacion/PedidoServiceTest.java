@@ -78,6 +78,20 @@ class PedidoServiceTest {
     }
 
     @Test
+    void rechazaProductosDadosDeBajaYLosNombra() {
+        catalogo.agregar("yerba", "4500.50", 10);
+        catalogo.productos.put("mate", new ProductoCatalogo("mate", "Mate de calabaza", new BigDecimal("12000"), 5,
+                false));
+
+        assertThatThrownBy(() -> servicio.crear(CLARA, List.of(
+                new LineaSolicitada("yerba", 1), new LineaSolicitada("mate", 1))))
+                .isInstanceOf(ProductosNoDisponiblesException.class)
+                .hasMessage("Estos productos ya no se venden: Mate de calabaza");
+        assertThat(repositorio.pedidos).isEmpty();
+        assertThat(eventos).isEmpty();
+    }
+
+    @Test
     void rechazaSiNoAlcanzaElStock() {
         catalogo.agregar("yerba", "4500.50", 1);
 

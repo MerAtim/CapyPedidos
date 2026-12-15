@@ -17,6 +17,7 @@ interface CatalogoFeignClient {
     @GetMapping
     List<ProductoDto> buscarPorIds(@RequestParam("ids") Collection<String> ids);
 
-    record ProductoDto(String id, String nombre, BigDecimal precio, int stock) {
+    /** {@code activo} es {@code null} si el catálogo todavía no lo informa: se toma como activo. */
+    record ProductoDto(String id, String nombre, BigDecimal precio, int stock, Boolean activo) {
     }
 }
