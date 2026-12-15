@@ -17,6 +17,13 @@ class ProductoTest {
     }
 
     @Test
+    void dejaUnSoloEspacioEntrePalabrasDelNombre() {
+        var producto = Producto.nuevo("Yerba   mate \t orgánica", null, new BigDecimal("3900.00"), 1);
+
+        assertThat(producto.nombre()).isEqualTo("Yerba mate orgánica");
+    }
+
+    @Test
     void rechazaUnPrecioCeroONegativo() {
         assertThatThrownBy(() -> Producto.nuevo("Yerba", null, BigDecimal.ZERO, 1))
                 .isInstanceOf(IllegalArgumentException.class)

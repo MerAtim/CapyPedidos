@@ -23,7 +23,8 @@ public record Producto(String id, String nombre, String descripcion, BigDecimal 
         if (stock < 0) {
             throw new IllegalArgumentException("El stock no puede ser negativo");
         }
-        nombre = nombre.strip();
+        // Sin espacios de más: "Yerba  mate " y "Yerba mate" son el mismo nombre.
+        nombre = nombre.strip().replaceAll("\\s+", " ");
     }
 
     public static Producto nuevo(String nombre, String descripcion, BigDecimal precio, int stock) {

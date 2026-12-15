@@ -1,5 +1,6 @@
 package com.meratim.capypedidos.catalogo.api;
 
+import com.meratim.capypedidos.catalogo.dominio.ProductoDuplicadoException;
 import com.meratim.capypedidos.catalogo.dominio.ProductoNoEncontradoException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -13,6 +14,14 @@ class ManejadorDeErrores {
     @ExceptionHandler(ProductoNoEncontradoException.class)
     ProblemDetail noEncontrado(ProductoNoEncontradoException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());
+    }
+
+    @ExceptionHandler(ProductoDuplicadoException.class)
+    ProblemDetail duplicado(ProductoDuplicadoException e) {
+        var problema = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
+        // Con el id, la tienda puede ofrecer reponer el producto que ya existe.
+        e.idExistente().ifPresent(id -> problema.setProperty("idExistente", id));
+        return problema;
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

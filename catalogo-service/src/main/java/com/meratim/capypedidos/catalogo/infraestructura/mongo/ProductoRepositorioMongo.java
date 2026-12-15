@@ -1,11 +1,14 @@
 package com.meratim.capypedidos.catalogo.infraestructura.mongo;
 
 import com.meratim.capypedidos.catalogo.dominio.Producto;
+import com.meratim.capypedidos.catalogo.dominio.ProductoDuplicadoException;
 import com.meratim.capypedidos.catalogo.dominio.ProductoRepositorio;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Collation;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
@@ -23,10 +26,29 @@ class ProductoRepositorioMongo implements ProductoRepositorio {
         this.plantilla = plantilla;
     }
 
+    /**
+     * Compara nombres en español sin distinguir mayúsculas ni acentos. El índice único usa la misma,
+     * así que la consulta y la restricción opinan igual sobre qué nombres son iguales.
+     */
+    static final Collation NOMBRES = Collation.of("es").strength(Collation.ComparisonLevel.primary());
+
     @Override
     public Producto guardar(Producto producto) {
-        return mongo.save(ProductoDocumento.desde(producto)).aDominio();
+        try {
+            return mongo.save(ProductoDocumento.desde(producto)).aDominio();
+        } catch (DuplicateKeyException e) {
+            // Otra alta con el mismo nombre ganó por milisegundos: el índice único la frenó.
+            throw new ProductoDuplicadoException(producto.nombre());
+        }
     }
+
+    @Override
+    public Optional<Producto> buscarPorNombre(String nombre) {
+        var documento = plantilla.findOne(Query.query(Criteria.where("nombre").is(nombre)).collation(NOMBRES),
+                ProductoDocumento.class);
+        return Optional.ofNullable(documento).map(ProductoDocumento::aDominio);
+    }
+
 
     @Override
     public Optional<Producto> buscarPorId(String id) {

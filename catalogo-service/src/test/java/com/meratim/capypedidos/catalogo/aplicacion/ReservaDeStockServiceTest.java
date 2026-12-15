@@ -196,6 +196,11 @@ class ReservaDeStockServiceTest {
         }
 
         @Override
+        public Optional<Producto> buscarPorNombre(String nombre) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
         public Optional<Producto> buscarPorId(String id) {
             return Optional.ofNullable(datos.get(id));
         }

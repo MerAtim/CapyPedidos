@@ -26,4 +26,7 @@ public interface ProductoRepositorio {
 
     /** @return {@code false} si el producto ya no existe */
     boolean devolverStock(String id, int cantidad);
+
+    /** Compara sin distinguir mayúsculas ni acentos: "Café" y "cafe" son el mismo nombre. */
+    Optional<Producto> buscarPorNombre(String nombre);
 }

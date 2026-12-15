@@ -42,6 +42,9 @@ class ProductoController {
     @ApiResponse(responseCode = "400", description = "Datos inválidos: nombre vacío, precio no positivo o con más "
             + "de dos decimales, stock negativo",
                     content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "409", description = "Ya hay un producto con ese nombre, sin distinguir mayúsculas "
+            + "ni acentos: se repone su stock en lugar de crear otro",
+                    content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
     @PostMapping
     ResponseEntity<ProductoResponse> crear(@Valid @RequestBody CrearProductoRequest pedido, UriComponentsBuilder uri) {
         var producto = catalogo.crear(pedido.nombre(), pedido.descripcion(), pedido.precio(), pedido.stock());
