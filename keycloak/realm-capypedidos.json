@@ -124,7 +124,7 @@
       "firstName": "Ada",
       "lastName": "Administradora",
       "credentials": [{ "type": "password", "value": "admin", "temporary": false }],
-      "realmRoles": ["ADMIN", "CLIENTE"]
+      "realmRoles": ["ADMIN"]
     }
   ]
 }
