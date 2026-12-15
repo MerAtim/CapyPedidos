@@ -176,6 +176,18 @@ class PedidoApiTest {
     }
 
     @Test
+    void unAdministradorNoPuedeCrearPedidos() {
+        enCatalogo(producto("p1", "100.00", 10));
+
+        assertThat(mvc.post().uri("/api/pedidos").with(ADMIN)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"items": [{"productoId": "p1", "cantidad": 1}]}
+                        """))
+                .hasStatus(HttpStatus.FORBIDDEN);
+    }
+
+    @Test
     void otroClienteNoVeNiCancelaElPedidoYUnAdministradorSi() throws Exception {
         enCatalogo(producto("p1", "100.00", 10));
         var creado = pedir("""
@@ -194,5 +206,7 @@ class PedidoApiTest {
                 .extractingPath("$[*].id").asArray().contains(id);
         assertThat(mvc.get().uri("/api/pedidos").with(CLARA)).bodyJson()
                 .extractingPath("$[*].id").asArray().contains(id);
+        assertThat(mvc.post().uri("/api/pedidos/{id}/cancelacion", id).with(ADMIN)).hasStatusOk()
+                .bodyJson().extractingPath("$.estado").isEqualTo("CANCELADO");
     }
 }

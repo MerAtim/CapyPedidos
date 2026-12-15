@@ -37,10 +37,12 @@ class PedidoController {
         this.pedidos = pedidos;
     }
 
-    @Operation(summary = "Crear un pedido", description = "Toma precio y stock del catálogo y crea el pedido "
-            + "PENDIENTE. La reserva real del stock ocurre después, por eventos; consultá el pedido para ver "
-            + "si quedó CONFIRMADO o RECHAZADO.")
+    @Operation(summary = "Crear un pedido", description = "Solo para clientes. Toma precio y stock del catálogo "
+            + "y crea el pedido PENDIENTE. La reserva real del stock ocurre después, por eventos; consultá el "
+            + "pedido para ver si quedó CONFIRMADO o RECHAZADO.")
     @ApiResponse(responseCode = "201", description = "Pedido creado, pendiente de la reserva de stock")
+    @ApiResponse(responseCode = "403", description = "El usuario no es cliente: un administrador no compra con "
+            + "su cuenta", content = @Content)
     @ApiResponse(responseCode = "400", description = "Pedido vacío, cantidad no positiva o producto repetido",
             content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "409", description = "No alcanza el stock de algún producto",

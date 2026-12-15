@@ -2,6 +2,7 @@ package com.meratim.capypedidos.pedidos.api;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
@@ -22,6 +23,9 @@ class SeguridadConfig {
                 .authorizeHttpRequests(reglas -> reglas
                         .requestMatchers("/actuator/health/**", "/actuator/info", "/v3/api-docs/**",
                                 "/swagger-ui/**", "/swagger-ui.html", "/error").permitAll()
+                        // Comprar es cosa de clientes: un administrador gestiona la tienda, no compra con
+                        // esa cuenta. Sí ve y cancela los pedidos de todos.
+                        .requestMatchers(HttpMethod.POST, "/api/pedidos").hasRole("CLIENTE")
                         .requestMatchers("/api/pedidos/**").hasAnyRole("CLIENTE", "ADMIN")
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(servidor -> servidor.jwt(jwt -> jwt.jwtAuthenticationConverter(roles)))
