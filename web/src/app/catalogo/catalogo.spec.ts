@@ -5,9 +5,12 @@ import { ADMIN, CLARA, MATE, YERBA, sesionDePrueba } from '../../pruebas/datos';
 import { Carrito } from '../carrito/carrito';
 import { provideEspanolDeArgentina } from '../localizacion';
 import { Sesion } from '../sesion/sesion';
-import { Catalogo } from './catalogo';
+import { MatDialog } from '@angular/material/dialog';
+import { of } from 'rxjs';
+import { Catalogo, POCO_STOCK } from './catalogo';
+import { ReponerStockDialogo } from './reponer-stock-dialogo';
 
-function crear(sesion = sesionDePrueba(CLARA)) {
+function crear(sesion = sesionDePrueba(CLARA), dialogo?: { open: unknown }) {
   TestBed.configureTestingModule({
     imports: [Catalogo],
     providers: [
@@ -17,6 +20,9 @@ function crear(sesion = sesionDePrueba(CLARA)) {
       { provide: Sesion, useValue: sesion },
     ],
   });
+  if (dialogo) {
+    TestBed.overrideProvider(MatDialog, { useValue: dialogo });
+  }
   const fixture = TestBed.createComponent(Catalogo);
   const servidor = TestBed.inject(HttpTestingController);
   fixture.detectChanges();
@@ -35,14 +41,69 @@ describe('Catalogo', () => {
 
   it('muestra cada producto con su precio en pesos y su stock', () => {
     const { pagina, responder } = crear();
-    responder([YERBA, MATE]);
+    responder([{ ...YERBA, stock: 12 }, MATE]);
 
     const tarjetas = pagina.querySelectorAll('mat-card');
     expect(tarjetas).toHaveLength(2);
     expect(tarjetas[0].textContent).toContain('Yerba mate');
     expect(tarjetas[0].textContent).toMatch(/\$\s4\.500,50/);
-    expect(tarjetas[0].textContent).toContain('3 disponibles');
+    expect(tarjetas[0].textContent).toContain('12 disponibles');
     expect(tarjetas[1].textContent).toContain('Sin stock');
+  });
+
+  it('avisa cuando quedan pocas unidades', () => {
+    const { pagina, responder } = crear();
+    responder([
+      { ...YERBA, stock: POCO_STOCK },
+      { ...YERBA, id: 'otra', stock: 1 },
+    ]);
+
+    // El texto del chip incluye el nombre del ícono, que es decorativo: se mira solo el final.
+    const avisos = [...pagina.querySelectorAll('.poco-stock')].map((c) => c.textContent?.trim());
+    expect(avisos[0]).toMatch(new RegExp(`Quedan ${POCO_STOCK}$`));
+    expect(avisos[1]).toMatch(/Queda 1$/);
+  });
+
+  it('solo un administrador ve el botón para reponer', () => {
+    const cliente = crear(sesionDePrueba(CLARA));
+    cliente.responder([YERBA]);
+    expect(cliente.boton('Reponer')).toBeUndefined();
+
+    TestBed.resetTestingModule();
+    const admin = crear(sesionDePrueba(ADMIN));
+    admin.responder([YERBA]);
+    expect(admin.boton('Reponer')).toBeDefined();
+  });
+
+  it('al reponer, actualiza el stock de la tarjeta sin volver a pedir el catálogo', () => {
+    const dialogo = { open: vi.fn(() => ({ afterClosed: () => of({ ...MATE, stock: 20 }) })) };
+    const { pagina, fixture, responder, boton } = crear(sesionDePrueba(ADMIN), dialogo);
+    responder([MATE]);
+
+    boton('Reponer')?.click();
+    fixture.detectChanges();
+
+    expect(dialogo.open).toHaveBeenCalledWith(
+      ReponerStockDialogo,
+      expect.objectContaining({ data: MATE }),
+    );
+    expect(pagina.textContent).toContain('20 disponibles');
+    TestBed.inject(HttpTestingController).verify();
+  });
+
+  it('si el alta choca con un producto existente, abre la reposición de ese producto', () => {
+    const resultados = [of({ tipo: 'reponer', id: MATE.id }), of(undefined)];
+    const dialogo = { open: vi.fn(() => ({ afterClosed: () => resultados.shift()! })) };
+    const { fixture, responder, boton } = crear(sesionDePrueba(ADMIN), dialogo);
+    responder([YERBA, MATE]);
+
+    boton('Nuevo producto')?.click();
+    fixture.detectChanges();
+
+    expect(dialogo.open).toHaveBeenLastCalledWith(
+      ReponerStockDialogo,
+      expect.objectContaining({ data: MATE }),
+    );
   });
 
   it('no deja agregar un producto sin stock', () => {

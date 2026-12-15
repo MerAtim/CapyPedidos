@@ -19,4 +19,11 @@ export class CatalogoApi {
   crear(producto: NuevoProducto): Observable<Producto> {
     return this.http.post<Producto>('/api/productos', producto);
   }
+
+  /** Suma unidades al stock y devuelve el producto actualizado. */
+  reponer(id: string, cantidad: number): Observable<Producto> {
+    return this.http.post<Producto>(`/api/productos/${encodeURIComponent(id)}/reposiciones`, {
+      cantidad,
+    });
+  }
 }

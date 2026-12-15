@@ -38,10 +38,15 @@
         <mat-card-content>
           <p class="precio">{{ producto.precio | currency: 'ARS' : 'symbol-narrow' }}</p>
           <mat-chip-set>
-            @if (producto.stock > 0) {
+            @if (producto.stock > pocoStock) {
               <mat-chip disableRipple>
                 <mat-icon matChipAvatar>inventory_2</mat-icon>
                 {{ producto.stock }} disponibles
+              </mat-chip>
+            } @else if (producto.stock > 0) {
+              <mat-chip disableRipple class="poco-stock">
+                <mat-icon matChipAvatar>warning</mat-icon>
+                {{ producto.stock === 1 ? 'Queda 1' : 'Quedan ' + producto.stock }}
               </mat-chip>
             } @else {
               <mat-chip disableRipple class="sin-stock">Sin stock</mat-chip>
@@ -49,6 +54,12 @@
           </mat-chip-set>
         </mat-card-content>
         <mat-card-actions align="end">
+          @if (sesion.esAdministrador()) {
+            <button matButton (click)="reponer(producto)">
+              <mat-icon>add_box</mat-icon>
+              Reponer
+            </button>
+          }
           @let enCarrito = carrito.cantidadDe(producto.id);
           @if (enCarrito === 0) {
             <button

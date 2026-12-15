@@ -30,3 +30,15 @@ export function mensajeDeError(error: unknown): string {
       return 'Algo salió mal. Probá de nuevo.';
   }
 }
+
+/**
+ * Si el catálogo rechazó un alta porque ya hay un producto con ese nombre, el id de ese producto:
+ * viene como propiedad extra del ProblemDetail.
+ */
+export function idDelProductoExistente(error: unknown): string | null {
+  if (!(error instanceof HttpErrorResponse) || error.status !== 409) {
+    return null;
+  }
+  const id = (error.error as { idExistente?: unknown } | null)?.idExistente;
+  return typeof id === 'string' ? id : null;
+}

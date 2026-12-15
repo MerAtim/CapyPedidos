@@ -3,10 +3,15 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { CatalogoApi } from '../api/catalogo-api';
-import { mensajeDeError } from '../api/errores';
+import { idDelProductoExistente, mensajeDeError } from '../api/errores';
 import { Producto } from '../api/modelos';
+
+/** Cómo termina el alta: con el producto creado, o pidiendo reponer el que ya tenía ese nombre. */
+export type ResultadoNuevoProducto =
+  { tipo: 'creado'; producto: Producto } | { tipo: 'reponer'; id: string };
 
 /** Alta de un producto, solo para administradores. Valida lo mismo que el catálogo. */
 @Component({
@@ -16,6 +21,7 @@ import { Producto } from '../api/modelos';
     MatButtonModule,
     MatDialogModule,
     MatFormFieldModule,
+    MatIconModule,
     MatInputModule,
   ],
   template: `
@@ -53,6 +59,12 @@ import { Producto } from '../api/modelos';
         @if (error(); as mensaje) {
           <p class="error" role="alert">{{ mensaje }}</p>
         }
+        @if (idExistente(); as id) {
+          <button matButton="tonal" type="button" (click)="reponerExistente(id)">
+            <mat-icon>add_box</mat-icon>
+            Reponer ese producto
+          </button>
+        }
       </mat-dialog-content>
       <mat-dialog-actions align="end">
         <button matButton type="button" mat-dialog-close>Cancelar</button>
@@ -76,10 +88,11 @@ import { Producto } from '../api/modelos';
 })
 export class NuevoProductoDialogo {
   private readonly api = inject(CatalogoApi);
-  private readonly referencia = inject(MatDialogRef<NuevoProductoDialogo, Producto>);
+  private readonly referencia = inject(MatDialogRef<NuevoProductoDialogo, ResultadoNuevoProducto>);
 
   protected readonly guardando = signal(false);
   protected readonly error = signal<string | null>(null);
+  protected readonly idExistente = signal<string | null>(null);
 
   private readonly campos = inject(NonNullableFormBuilder);
 
@@ -105,16 +118,22 @@ export class NuevoProductoDialogo {
     }
     this.guardando.set(true);
     this.error.set(null);
+    this.idExistente.set(null);
     const { nombre, descripcion, precio, stock } = this.formulario.getRawValue();
     // Los validadores ya garantizan que precio y stock tienen valor.
     this.api
       .crear({ nombre: nombre.trim(), descripcion, precio: precio!, stock: stock! })
       .subscribe({
-        next: (creado) => this.referencia.close(creado),
+        next: (producto) => this.referencia.close({ tipo: 'creado', producto }),
         error: (error) => {
           this.error.set(mensajeDeError(error));
+          this.idExistente.set(idDelProductoExistente(error));
           this.guardando.set(false);
         },
       });
+  }
+
+  reponerExistente(id: string): void {
+    this.referencia.close({ tipo: 'reponer', id });
   }
 }

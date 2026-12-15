@@ -57,7 +57,7 @@ describe('NuevoProductoDialogo', () => {
     });
     peticion.flush(YERBA);
 
-    expect(referencia.close).toHaveBeenCalledWith(YERBA);
+    expect(referencia.close).toHaveBeenCalledWith({ tipo: 'creado', producto: YERBA });
   });
 
   it('arranca con el precio y el stock vacíos', () => {
@@ -78,6 +78,28 @@ describe('NuevoProductoDialogo', () => {
     expect(pagina.textContent).toContain('El nombre es obligatorio');
     expect(pagina.textContent).toContain('Mayor a cero, con hasta dos decimales');
     expect(pagina.textContent).toContain('Un entero, cero o más');
+  });
+
+  it('si ya hay un producto con ese nombre, ofrece reponerlo', () => {
+    const { pagina, fixture, escribir, guardar, referencia, servidor } = crear();
+    escribir('nombre', 'yerba MATE');
+    escribir('precio', '10');
+    escribir('stock', '1');
+
+    guardar();
+    servidor
+      .expectOne('/api/productos')
+      .flush(
+        { detail: 'Ya hay un producto llamado Yerba mate en el catálogo.', idExistente: YERBA.id },
+        { status: 409, statusText: 'Conflict' },
+      );
+    fixture.detectChanges();
+
+    expect(pagina.textContent).toContain('Ya hay un producto llamado Yerba mate');
+    [...pagina.querySelectorAll('button')]
+      .find((b) => b.textContent?.includes('Reponer ese producto'))!
+      .click();
+    expect(referencia.close).toHaveBeenCalledWith({ tipo: 'reponer', id: YERBA.id });
   });
 
   it('si el usuario no es administrador, lo avisa', () => {

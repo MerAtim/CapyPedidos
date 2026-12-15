@@ -53,6 +53,12 @@
   margin: 16px 0 8px;
 }
 
+.poco-stock {
+  --mat-chip-label-text-color: var(--mat-sys-on-tertiary-container);
+  --mat-chip-outline-color: var(--mat-sys-tertiary);
+  --mat-chip-with-avatar-avatar-color: var(--mat-sys-tertiary);
+}
+
 .sin-stock {
   --mat-chip-label-text-color: var(--mat-sys-on-error-container);
   --mat-chip-outline-color: var(--mat-sys-error);

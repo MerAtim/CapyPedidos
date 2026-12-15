@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { mensajeDeError } from './errores';
+import { idDelProductoExistente, mensajeDeError } from './errores';
 
 function respuesta(status: number, error: unknown = null) {
   return new HttpErrorResponse({ status, error });
@@ -32,5 +32,21 @@ describe('mensajeDeError', () => {
 
   it('tiene un mensaje para errores que no son de HTTP', () => {
     expect(mensajeDeError(new Error('x'))).toBe('Algo salió mal. Probá de nuevo.');
+  });
+});
+
+describe('idDelProductoExistente', () => {
+  it('devuelve el id del producto con el mismo nombre que manda el catálogo', () => {
+    expect(idDelProductoExistente(respuesta(409, { detail: 'Ya hay', idExistente: 'p-1' }))).toBe(
+      'p-1',
+    );
+  });
+
+  it.each([
+    ['otro estado', respuesta(400, { idExistente: 'p-1' })],
+    ['un 409 sin id', respuesta(409, { detail: 'Stock insuficiente' })],
+    ['un error que no es de HTTP', new Error('x')],
+  ])('con %s, no hay id', (_caso, error) => {
+    expect(idDelProductoExistente(error)).toBeNull();
   });
 });
