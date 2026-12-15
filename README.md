@@ -143,10 +143,11 @@ Los usuarios inician sesión en **Keycloak**, un servidor de identidad que emite
 | --- | --- |
 | Cualquiera, sin iniciar sesión | Ver el catálogo |
 | `CLIENTE` | Hacer pedidos, y ver y cancelar **solo los suyos** |
-| `ADMIN` | Además, crear productos, reponer su stock y ver los pedidos de todos |
+| `ADMIN` | Crear productos y reponer su stock, y ver y cancelar los pedidos de todos. No compra: para eso se usa una cuenta de cliente |
 
 * **El gateway valida primero:** un request sin permiso se corta en la entrada y no llega a ningún servicio. El token sigue viaje en el encabezado `Authorization`.
 * **Cada servicio vuelve a validar** (defensa en profundidad): si alguien llega a pedidos o al catálogo sin pasar por el gateway, igual necesita un token válido.
+* **Quien administra no compra con esa cuenta:** crear un pedido exige el rol `CLIENTE`. Separar las cuentas deja claro quién hizo cada cosa y le da a cada una solo los permisos que necesita. La tienda tampoco le muestra el carrito a un administrador, pero eso es comodidad: la regla la aplican el gateway y pedidos.
 * **Cada pedido tiene dueño:** se guarda el id del usuario en Keycloak (el `sub` del token). Si un cliente pide el pedido de otro, la respuesta es **404 y no 403**: un 403 confirmaría que ese pedido existe.
 * **Login sin secretos en el navegador:** la tienda web y Swagger UI inician sesión con el flujo *authorization code* con **PKCE**, con un cliente público de Keycloak.
 * Los roles de Keycloak viajan en el claim `realm_access.roles`; un conversor los traduce a los roles de Spring Security (`ROLE_CLIENTE`, `ROLE_ADMIN`).
@@ -159,7 +160,7 @@ La tienda está hecha con **Angular 22 y Angular Material**, la implementación 
 
 * **Catálogo y carrito:** el catálogo es público; para comprar hay que iniciar sesión. El carrito se guarda en el navegador, así que sobrevive al ir y volver del login de Keycloak.
 * **La saga, en vivo:** el pedido se crea pendiente y la reserva de stock pasa después, por Kafka. "Mis pedidos" vuelve a consultar mientras quede alguno pendiente, y se ve cómo pasa a confirmado, o a rechazado con el motivo, sin recargar la página.
-* **Lo que muestra depende del rol:** un administrador ve los pedidos de todos, da de alta productos y repone stock desde cada tarjeta. Si el alta repite el nombre de un producto, la tienda ofrece reponer ese producto. Con pocas unidades, la tarjeta avisa cuántas quedan.
+* **Lo que muestra depende del rol:** un administrador ve los pedidos de todos, da de alta productos y repone stock desde cada tarjeta, sin carrito. Si el alta repite el nombre de un producto, la tienda ofrece reponer ese producto. Con pocas unidades, la tarjeta avisa cuántas quedan.
 * **Modo oscuro:** claro, oscuro o el del sistema, desde un botón de la barra. Material 3 trae los dos juegos de colores, así que cambiar de modo es cambiar el `color-scheme` de la página.
 * **Cuenta propia en un paso:** el login permite registrarse o entrar con GitHub, Google o Microsoft (ver [cómo prenderlos](#crear-una-cuenta-o-entrar-con-github-google-o-microsoft)).
 * **El login también es Material:** Keycloak usa un tema propio ([`keycloak/temas/capypedidos`](keycloak/temas/capypedidos)) con los mismos colores, tipografía y formas que la tienda, y respeta el modo elegido: la tienda lo guarda en una cookie de `localhost`, que también le llega a Keycloak en el puerto 8180.
@@ -199,7 +200,7 @@ Usuarios de prueba del realm `capypedidos` (la contraseña es igual al usuario):
 | --- | --- |
 | `clara` | `CLIENTE` |
 | `bruno` | `CLIENTE` |
-| `admin` | `ADMIN` y `CLIENTE` |
+| `admin` | `ADMIN` |
 
 ### Crear una cuenta o entrar con GitHub, Google o Microsoft
 
