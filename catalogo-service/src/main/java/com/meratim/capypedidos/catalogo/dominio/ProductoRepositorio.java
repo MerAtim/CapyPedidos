@@ -27,6 +27,14 @@ public interface ProductoRepositorio {
     /** @return {@code false} si el producto ya no existe */
     boolean devolverStock(String id, int cantidad);
 
+    /**
+     * Suma unidades al stock en una sola operación atómica, sin pisar lo que reservan los pedidos
+     * mientras tanto.
+     *
+     * @return el producto con el stock nuevo, o vacío si no existe
+     */
+    Optional<Producto> reponerStock(String id, int cantidad);
+
     /** Compara sin distinguir mayúsculas ni acentos: "Café" y "cafe" son el mismo nombre. */
     Optional<Producto> buscarPorNombre(String nombre);
 }

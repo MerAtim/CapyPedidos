@@ -196,6 +196,11 @@ class ReservaDeStockServiceTest {
         }
 
         @Override
+        public Optional<Producto> reponerStock(String id, int cantidad) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
         public Optional<Producto> buscarPorNombre(String nombre) {
             throw new UnsupportedOperationException();
         }

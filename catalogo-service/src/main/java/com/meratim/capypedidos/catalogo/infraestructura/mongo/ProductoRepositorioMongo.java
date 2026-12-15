@@ -7,6 +7,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.data.mongodb.core.FindAndModifyOptions;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Collation;
 import org.springframework.data.mongodb.core.query.Criteria;
@@ -49,6 +50,13 @@ class ProductoRepositorioMongo implements ProductoRepositorio {
         return Optional.ofNullable(documento).map(ProductoDocumento::aDominio);
     }
 
+    @Override
+    public Optional<Producto> reponerStock(String id, int cantidad) {
+        var actualizado = plantilla.findAndModify(Query.query(Criteria.where("_id").is(id)),
+                new Update().inc("stock", cantidad), FindAndModifyOptions.options().returnNew(true),
+                ProductoDocumento.class);
+        return Optional.ofNullable(actualizado).map(ProductoDocumento::aDominio);
+    }
 
     @Override
     public Optional<Producto> buscarPorId(String id) {

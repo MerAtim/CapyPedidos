@@ -138,6 +138,57 @@ class ProductoApiTest {
     }
 
     @Test
+    void reponeElStockDeUnProductoExistente() throws Exception {
+        String bombilla = crearProducto("Bombilla de alpaca pico loro", "6900.00");
+
+        assertThat(mvc.post().uri("/api/productos/{id}/reposiciones", bombilla).with(ADMIN)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"cantidad": 20}
+                        """))
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.stock").isEqualTo(25);
+        assertThat(mvc.get().uri("/api/productos/{id}", bombilla))
+                .bodyJson()
+                .extractingPath("$.stock").isEqualTo(25);
+    }
+
+    @Test
+    void reponerRechazaUnaCantidadQueNoSeaPositiva() throws Exception {
+        String termo = crearProducto("Termo de vidrio", "18000.00");
+
+        assertThat(mvc.post().uri("/api/productos/{id}/reposiciones", termo).with(ADMIN)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"cantidad": 0}
+                        """))
+                .hasStatus(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    void reponerUnProductoQueNoExisteResponde404() {
+        assertThat(mvc.post().uri("/api/productos/{id}/reposiciones", "no-existe").with(ADMIN)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"cantidad": 5}
+                        """))
+                .hasStatus(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void unClienteNoPuedeReponerStock() throws Exception {
+        String yerba = crearProducto("Yerba barbacuá", "4800.00");
+
+        assertThat(mvc.post().uri("/api/productos/{id}/reposiciones", yerba).with(como("id-de-clara", "CLIENTE"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"cantidad": 5}
+                        """))
+                .hasStatus(HttpStatus.FORBIDDEN);
+    }
+
+    @Test
     void unClienteNoPuedeCrearProductos() {
         assertThat(mvc.post().uri("/api/productos").with(como("id-de-clara", "CLIENTE"))
                 .contentType(MediaType.APPLICATION_JSON).content("""

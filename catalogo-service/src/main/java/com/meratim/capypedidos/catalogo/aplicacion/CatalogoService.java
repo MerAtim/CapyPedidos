@@ -31,6 +31,13 @@ public class CatalogoService {
         return repositorio.guardar(producto);
     }
 
+    /** Suma unidades a un producto que ya existe, por ejemplo cuando llega mercadería. */
+    public Producto reponer(String id, int cantidad) {
+        if (cantidad <= 0) {
+            throw new IllegalArgumentException("La cantidad a reponer debe ser mayor que cero");
+        }
+        return repositorio.reponerStock(id, cantidad).orElseThrow(() -> new ProductoNoEncontradoException(id));
+    }
 
     public List<Producto> listar() {
         return repositorio.listar();

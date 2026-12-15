@@ -52,6 +52,21 @@ class ProductoController {
         return ResponseEntity.created(ubicacion).body(ProductoResponse.desde(producto));
     }
 
+    @Operation(summary = "Reponer stock", description = "Solo para administradores. Suma unidades al stock de un "
+            + "producto que ya existe y lo devuelve actualizado.")
+    @SecurityRequirement(name = OpenApiConfig.KEYCLOAK)
+    @ApiResponse(responseCode = "200", description = "Producto con el stock nuevo")
+    @ApiResponse(responseCode = "400", description = "La cantidad no es un entero mayor que cero",
+            content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "401", description = "Falta el token o no es válido", content = @Content)
+    @ApiResponse(responseCode = "403", description = "El usuario no es administrador", content = @Content)
+    @ApiResponse(responseCode = "404", description = "No existe un producto con ese id",
+            content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    @PostMapping("/{id}/reposiciones")
+    ProductoResponse reponer(@PathVariable String id, @Valid @RequestBody ReponerStockRequest reposicion) {
+        return ProductoResponse.desde(catalogo.reponer(id, reposicion.cantidad()));
+    }
+
     /**
      * Sin parámetros lista todo el catálogo. Con {@code ?ids=a,b,c} devuelve solo esos productos,
      * para que otro servicio resuelva varios en una sola llamada; los que no existen no aparecen.
