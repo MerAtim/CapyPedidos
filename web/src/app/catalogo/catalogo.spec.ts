@@ -64,6 +64,14 @@ describe('Catalogo', () => {
     expect(avisos[1]).toMatch(/Queda 1$/);
   });
 
+  it('un administrador gestiona el catálogo pero no agrega al carrito', () => {
+    const { pagina, responder, boton } = crear(sesionDePrueba(ADMIN));
+    responder([YERBA]);
+
+    expect(boton('Agregar')).toBeUndefined();
+    expect(pagina.textContent).toContain('reponé su stock');
+  });
+
   it('solo un administrador ve el botón para reponer', () => {
     const cliente = crear(sesionDePrueba(CLARA));
     cliente.responder([YERBA]);

@@ -1,7 +1,13 @@
 <header class="encabezado">
   <div>
     <h1>Catálogo</h1>
-    <p>Elegí los productos y confirmá el pedido desde el carrito.</p>
+    <p>
+      {{
+        sesion.puedeComprar()
+          ? 'Elegí los productos y confirmá el pedido desde el carrito.'
+          : 'Da de alta productos y reponé su stock.'
+      }}
+    </p>
   </div>
   @if (sesion.esAdministrador()) {
     <button matFab extended (click)="nuevoProducto()">
@@ -60,35 +66,37 @@
               Reponer
             </button>
           }
-          @let enCarrito = carrito.cantidadDe(producto.id);
-          @if (enCarrito === 0) {
-            <button
-              matButton="tonal"
-              [disabled]="producto.stock === 0"
-              (click)="carrito.agregar(producto)"
-            >
-              <mat-icon>add_shopping_cart</mat-icon>
-              Agregar
-            </button>
-          } @else {
-            <div class="cantidad">
+          @if (sesion.puedeComprar()) {
+            @let enCarrito = carrito.cantidadDe(producto.id);
+            @if (enCarrito === 0) {
               <button
-                matIconButton
-                (click)="carrito.quitar(producto)"
-                [attr.aria-label]="'Quitar una unidad de ' + producto.nombre"
-              >
-                <mat-icon>remove</mat-icon>
-              </button>
-              <span aria-live="polite">{{ enCarrito }}</span>
-              <button
-                matIconButton
-                [disabled]="enCarrito >= producto.stock"
+                matButton="tonal"
+                [disabled]="producto.stock === 0"
                 (click)="carrito.agregar(producto)"
-                [attr.aria-label]="'Sumar una unidad de ' + producto.nombre"
               >
-                <mat-icon>add</mat-icon>
+                <mat-icon>add_shopping_cart</mat-icon>
+                Agregar
               </button>
-            </div>
+            } @else {
+              <div class="cantidad">
+                <button
+                  matIconButton
+                  (click)="carrito.quitar(producto)"
+                  [attr.aria-label]="'Quitar una unidad de ' + producto.nombre"
+                >
+                  <mat-icon>remove</mat-icon>
+                </button>
+                <span aria-live="polite">{{ enCarrito }}</span>
+                <button
+                  matIconButton
+                  [disabled]="enCarrito >= producto.stock"
+                  (click)="carrito.agregar(producto)"
+                  [attr.aria-label]="'Sumar una unidad de ' + producto.nombre"
+                >
+                  <mat-icon>add</mat-icon>
+                </button>
+              </div>
+            }
           }
         </mat-card-actions>
       </mat-card>

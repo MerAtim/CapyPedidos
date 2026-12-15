@@ -46,15 +46,17 @@
           </button>
         }
       </mat-menu>
-      <button matIconButton (click)="panel.toggle()" aria-label="Abrir el carrito">
-        <mat-icon
-          [matBadge]="carrito.unidades()"
-          [matBadgeHidden]="carrito.vacio()"
-          aria-hidden="false"
-        >
-          shopping_cart
-        </mat-icon>
-      </button>
+      @if (sesion.puedeComprar()) {
+        <button matIconButton (click)="panel.toggle()" aria-label="Abrir el carrito">
+          <mat-icon
+            [matBadge]="carrito.unidades()"
+            [matBadgeHidden]="carrito.vacio()"
+            aria-hidden="false"
+          >
+            shopping_cart
+          </mat-icon>
+        </button>
+      }
       @if (sesion.usuario(); as usuario) {
         <button matButton [matMenuTriggerFor]="menu" class="usuario">
           <mat-icon>account_circle</mat-icon>

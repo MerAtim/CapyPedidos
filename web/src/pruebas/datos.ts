@@ -37,11 +37,12 @@ export function sesionDePrueba(usuario: Usuario | null = null) {
     usuario: actual.asReadonly(),
     iniciada: computed(() => actual() !== null),
     esAdministrador: computed(() => actual()?.esAdministrador ?? false),
+    puedeComprar: computed(() => actual()?.esCliente ?? true),
     iniciarSesion: vi.fn().mockResolvedValue(undefined),
     cerrarSesion: vi.fn().mockResolvedValue(undefined),
     token: vi.fn().mockResolvedValue(usuario ? 'token-de-prueba' : undefined),
   } satisfies Partial<Record<keyof Sesion, unknown>>;
 }
 
-export const CLARA: Usuario = { nombre: 'clara', esAdministrador: false };
-export const ADMIN: Usuario = { nombre: 'admin', esAdministrador: true };
+export const CLARA: Usuario = { nombre: 'clara', esAdministrador: false, esCliente: true };
+export const ADMIN: Usuario = { nombre: 'admin', esAdministrador: true, esCliente: false };

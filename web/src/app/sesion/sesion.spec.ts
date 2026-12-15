@@ -29,20 +29,30 @@ describe('Sesion', () => {
     expect(keycloak.init).toHaveBeenCalledWith(
       expect.objectContaining({ onLoad: 'check-sso', pkceMethod: 'S256' }),
     );
-    expect(sesion.usuario()).toEqual({ nombre: 'clara', esAdministrador: false });
+    expect(sesion.usuario()).toEqual({ nombre: 'clara', esAdministrador: false, esCliente: true });
+    expect(sesion.puedeComprar()).toBe(true);
     expect(sesion.iniciada()).toBe(true);
   });
 
   it('reconoce al administrador por el rol del realm', async () => {
     const { sesion } = crear(
       keycloakDePrueba({
-        tokenParsed: { preferred_username: 'admin', realm_access: { roles: ['ADMIN', 'CLIENTE'] } },
+        tokenParsed: { preferred_username: 'admin', realm_access: { roles: ['ADMIN'] } },
       }),
     );
 
     await sesion.iniciar();
 
     expect(sesion.esAdministrador()).toBe(true);
+    expect(sesion.puedeComprar()).toBe(false);
+  });
+
+  it('un visitante puede armar el carrito: inicia sesión al confirmar', async () => {
+    const { sesion } = crear(keycloakDePrueba({ init: vi.fn().mockResolvedValue(false) }));
+
+    await sesion.iniciar();
+
+    expect(sesion.puedeComprar()).toBe(true);
   });
 
   it('sin sesión abierta, sigue como visitante', async () => {

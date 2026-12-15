@@ -52,6 +52,12 @@ describe('App', () => {
     expect(pagina.querySelector('nav')?.textContent).not.toContain('Mis pedidos');
   });
 
+  it('un administrador no tiene carrito: no compra con esa cuenta', () => {
+    const pagina = crear(sesionDePrueba(ADMIN));
+
+    expect(pagina.querySelector('[aria-label="Abrir el carrito"]')).toBeNull();
+  });
+
   it('el carrito muestra cuántas unidades lleva', () => {
     const pagina = crear(sesionDePrueba(null));
     TestBed.inject(Carrito).cambiar(YERBA, 2);

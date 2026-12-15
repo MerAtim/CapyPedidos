@@ -11,6 +11,7 @@ export const CLIENTE_KEYCLOAK = new InjectionToken<Keycloak>('CLIENTE_KEYCLOAK',
 export interface Usuario {
   nombre: string;
   esAdministrador: boolean;
+  esCliente: boolean;
 }
 
 /**
@@ -25,6 +26,11 @@ export class Sesion {
   readonly usuario = this.usuarioActual.asReadonly();
   readonly iniciada = computed(() => this.usuarioActual() !== null);
   readonly esAdministrador = computed(() => this.usuarioActual()?.esAdministrador ?? false);
+  /**
+   * Un visitante puede armar el carrito: inicia sesión al confirmar. Con la sesión iniciada, compra
+   * solo quien tiene el rol de cliente; la API rechaza el pedido de cualquier otro.
+   */
+  readonly puedeComprar = computed(() => this.usuarioActual()?.esCliente ?? true);
 
   /** Si Keycloak no responde, la app arranca igual: el catálogo es público. */
   async iniciar(): Promise<void> {
@@ -66,6 +72,7 @@ export class Sesion {
     return {
       nombre: (datos['preferred_username'] as string | undefined) ?? 'Cliente',
       esAdministrador: roles.includes('ADMIN'),
+      esCliente: roles.includes('CLIENTE'),
     };
   }
 }
