@@ -8,6 +8,7 @@ export const YERBA: Producto = {
   descripcion: '1 kg, con palo',
   precio: 4500.5,
   stock: 3,
+  activo: true,
 };
 
 export const MATE: Producto = {
@@ -16,6 +17,7 @@ export const MATE: Producto = {
   descripcion: null,
   precio: 12000,
   stock: 0,
+  activo: true,
 };
 
 export function pedido(cambios: Partial<Pedido> = {}): Pedido {

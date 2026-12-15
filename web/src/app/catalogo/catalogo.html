@@ -65,6 +65,23 @@
               <mat-icon>add_box</mat-icon>
               Reponer
             </button>
+            <button
+              matIconButton
+              [matMenuTriggerFor]="acciones"
+              [attr.aria-label]="'Más acciones de ' + producto.nombre"
+            >
+              <mat-icon>more_vert</mat-icon>
+            </button>
+            <mat-menu #acciones="matMenu" xPosition="before">
+              <button mat-menu-item (click)="editar(producto)">
+                <mat-icon>edit</mat-icon>
+                <span>Editar</span>
+              </button>
+              <button mat-menu-item (click)="darDeBaja(producto)">
+                <mat-icon>archive</mat-icon>
+                <span>Dar de baja</span>
+              </button>
+            </mat-menu>
           }
           @if (sesion.puedeComprar()) {
             @let enCarrito = carrito.cantidadDe(producto.id);
@@ -101,5 +118,34 @@
         </mat-card-actions>
       </mat-card>
     }
+  </section>
+}
+
+@if (sesion.esAdministrador() && dadosDeBaja().length > 0) {
+  <section class="dados-de-baja">
+    <h2>Dados de baja</h2>
+    <p>
+      No aparecen en el catálogo ni se pueden comprar. Los pedidos que ya los tienen los siguen
+      mostrando.
+    </p>
+    <mat-card appearance="outlined">
+      <mat-list>
+        @for (producto of dadosDeBaja(); track producto.id) {
+          <mat-list-item>
+            <span matListItemTitle>{{ producto.nombre }}</span>
+            <span matListItemLine>
+              {{ producto.precio | currency: 'ARS' : 'symbol-narrow' }} · {{ producto.stock }} en
+              stock
+            </span>
+            <div matListItemMeta class="accion">
+              <button matButton (click)="reactivar(producto.id)">
+                <mat-icon>unarchive</mat-icon>
+                Reactivar
+              </button>
+            </div>
+          </mat-list-item>
+        }
+      </mat-list>
+    </mat-card>
   </section>
 }

@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { idDelProductoExistente, mensajeDeError } from './errores';
+import { mensajeDeError, productoExistente } from './errores';
 
 function respuesta(status: number, error: unknown = null) {
   return new HttpErrorResponse({ status, error });
@@ -35,18 +35,30 @@ describe('mensajeDeError', () => {
   });
 });
 
-describe('idDelProductoExistente', () => {
-  it('devuelve el id del producto con el mismo nombre que manda el catálogo', () => {
-    expect(idDelProductoExistente(respuesta(409, { detail: 'Ya hay', idExistente: 'p-1' }))).toBe(
-      'p-1',
-    );
+describe('productoExistente', () => {
+  it('devuelve el producto con el mismo nombre que manda el catálogo', () => {
+    expect(
+      productoExistente(respuesta(409, { idExistente: 'p-1', existenteDadoDeBaja: false })),
+    ).toEqual({
+      id: 'p-1',
+      dadoDeBaja: false,
+    });
+  });
+
+  it('avisa si ese producto está dado de baja', () => {
+    expect(
+      productoExistente(respuesta(409, { idExistente: 'p-1', existenteDadoDeBaja: true })),
+    ).toEqual({
+      id: 'p-1',
+      dadoDeBaja: true,
+    });
   });
 
   it.each([
     ['otro estado', respuesta(400, { idExistente: 'p-1' })],
     ['un 409 sin id', respuesta(409, { detail: 'Stock insuficiente' })],
     ['un error que no es de HTTP', new Error('x')],
-  ])('con %s, no hay id', (_caso, error) => {
-    expect(idDelProductoExistente(error)).toBeNull();
+  ])('con %s, no hay producto', (_caso, error) => {
+    expect(productoExistente(error)).toBeNull();
   });
 });

@@ -94,3 +94,21 @@
     height: 40px;
   }
 }
+
+.dados-de-baja {
+  margin-top: 40px;
+
+  h2 {
+    font: var(--mat-sys-title-large);
+    margin: 0;
+  }
+
+  p {
+    margin: 4px 0 16px;
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  .accion {
+    align-self: center;
+  }
+}

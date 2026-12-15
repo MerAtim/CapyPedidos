@@ -31,14 +31,22 @@ export function mensajeDeError(error: unknown): string {
   }
 }
 
+/** El producto que ya tenía el nombre que se quiso usar. */
+export interface ProductoExistente {
+  id: string;
+  dadoDeBaja: boolean;
+}
+
 /**
- * Si el catálogo rechazó un alta porque ya hay un producto con ese nombre, el id de ese producto:
- * viene como propiedad extra del ProblemDetail.
+ * Si el catálogo rechazó un alta porque ya hay un producto con ese nombre, cuál es: viene en
+ * propiedades extra del ProblemDetail.
  */
-export function idDelProductoExistente(error: unknown): string | null {
+export function productoExistente(error: unknown): ProductoExistente | null {
   if (!(error instanceof HttpErrorResponse) || error.status !== 409) {
     return null;
   }
-  const id = (error.error as { idExistente?: unknown } | null)?.idExistente;
-  return typeof id === 'string' ? id : null;
+  const cuerpo = error.error as { idExistente?: unknown; existenteDadoDeBaja?: unknown } | null;
+  return typeof cuerpo?.idExistente === 'string'
+    ? { id: cuerpo.idExistente, dadoDeBaja: cuerpo.existenteDadoDeBaja === true }
+    : null;
 }

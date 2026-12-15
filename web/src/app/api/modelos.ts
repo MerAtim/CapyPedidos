@@ -5,12 +5,18 @@ export interface Producto {
   descripcion: string | null;
   precio: number;
   stock: number;
+  /** false si se dio de baja: ya no se vende, pero los pedidos viejos lo siguen mostrando. */
+  activo: boolean;
 }
 
-export interface NuevoProducto {
+/** Lo que un administrador puede corregir de un producto. El stock no: se repone. */
+export interface DatosProducto {
   nombre: string;
   descripcion: string;
   precio: number;
+}
+
+export interface NuevoProducto extends DatosProducto {
   stock: number;
 }
 

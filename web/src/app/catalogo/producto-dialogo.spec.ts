@@ -1,21 +1,23 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { YERBA } from '../../pruebas/datos';
-import { NuevoProductoDialogo } from './nuevo-producto-dialogo';
+import { Producto } from '../api/modelos';
+import { ProductoDialogo } from './producto-dialogo';
 
-function crear() {
+function crear(aEditar: Producto | null = null) {
   const referencia = { close: vi.fn() };
   TestBed.configureTestingModule({
-    imports: [NuevoProductoDialogo],
+    imports: [ProductoDialogo],
     providers: [
       provideHttpClient(),
       provideHttpClientTesting(),
       { provide: MatDialogRef, useValue: referencia },
+      { provide: MAT_DIALOG_DATA, useValue: aEditar },
     ],
   });
-  const fixture = TestBed.createComponent(NuevoProductoDialogo);
+  const fixture = TestBed.createComponent(ProductoDialogo);
   fixture.detectChanges();
   const pagina = fixture.nativeElement as HTMLElement;
   const escribir = (nombre: string, valor: string) => {
@@ -39,7 +41,7 @@ function crear() {
   };
 }
 
-describe('NuevoProductoDialogo', () => {
+describe('ProductoDialogo', () => {
   it('crea el producto y cierra el diálogo con el resultado', () => {
     const { escribir, guardar, referencia, servidor } = crear();
     escribir('nombre', '  Yerba mate ');
@@ -57,7 +59,7 @@ describe('NuevoProductoDialogo', () => {
     });
     peticion.flush(YERBA);
 
-    expect(referencia.close).toHaveBeenCalledWith({ tipo: 'creado', producto: YERBA });
+    expect(referencia.close).toHaveBeenCalledWith({ tipo: 'guardado', producto: YERBA });
   });
 
   it('arranca con el precio y el stock vacíos', () => {
@@ -80,26 +82,83 @@ describe('NuevoProductoDialogo', () => {
     expect(pagina.textContent).toContain('Un entero, cero o más');
   });
 
-  it('si ya hay un producto con ese nombre, ofrece reponerlo', () => {
-    const { pagina, fixture, escribir, guardar, referencia, servidor } = crear();
-    escribir('nombre', 'yerba MATE');
-    escribir('precio', '10');
-    escribir('stock', '1');
+  it.each([
+    [false, 'Reponer ese producto', 'reponer'],
+    [true, 'Reactivar ese producto', 'reactivar'],
+  ])(
+    'si ya hay un producto con ese nombre (dado de baja: %s), ofrece usarlo',
+    (dadoDeBaja, boton, tipo) => {
+      const { pagina, fixture, escribir, guardar, referencia, servidor } = crear();
+      escribir('nombre', 'yerba MATE');
+      escribir('precio', '10');
+      escribir('stock', '1');
 
-    guardar();
-    servidor
-      .expectOne('/api/productos')
-      .flush(
-        { detail: 'Ya hay un producto llamado Yerba mate en el catálogo.', idExistente: YERBA.id },
+      guardar();
+      servidor.expectOne('/api/productos').flush(
+        {
+          detail: 'Ya hay un producto llamado Yerba mate.',
+          idExistente: YERBA.id,
+          existenteDadoDeBaja: dadoDeBaja,
+        },
         { status: 409, statusText: 'Conflict' },
       );
+      fixture.detectChanges();
+
+      expect(pagina.textContent).toContain('Ya hay un producto llamado Yerba mate');
+      [...pagina.querySelectorAll('button')].find((b) => b.textContent?.includes(boton))!.click();
+      expect(referencia.close).toHaveBeenCalledWith({ tipo, id: YERBA.id });
+    },
+  );
+
+  it('al editar, arranca con los datos del producto y sin el stock', () => {
+    const { pagina } = crear(YERBA);
+
+    expect(pagina.textContent).toContain('Editar producto');
+    expect(pagina.querySelector<HTMLInputElement>('[formControlName=nombre]')!.value).toBe(
+      'Yerba mate',
+    );
+    expect(pagina.querySelector<HTMLInputElement>('[formControlName=precio]')!.value).toBe(
+      '4500.5',
+    );
+    expect(pagina.querySelector('[formControlName=stock]')).toBeNull();
+  });
+
+  it('al editar, guarda nombre, descripción y precio', () => {
+    const { escribir, guardar, referencia, servidor } = crear(YERBA);
+    escribir('precio', '4800');
+
+    guardar();
+    const peticion = servidor.expectOne(`/api/productos/${YERBA.id}`);
+    expect(peticion.request.method).toBe('PUT');
+    expect(peticion.request.body).toEqual({
+      nombre: 'Yerba mate',
+      descripcion: '1 kg, con palo',
+      precio: 4800,
+    });
+    peticion.flush({ ...YERBA, precio: 4800 });
+
+    expect(referencia.close).toHaveBeenCalledWith({
+      tipo: 'guardado',
+      producto: { ...YERBA, precio: 4800 },
+    });
+  });
+
+  it('al editar con el nombre de otro producto, avisa sin ofrecer reponerlo', () => {
+    const { pagina, fixture, guardar, servidor } = crear(YERBA);
+
+    guardar();
+    servidor.expectOne(`/api/productos/${YERBA.id}`).flush(
+      {
+        detail: 'Ya hay un producto llamado Mate.',
+        idExistente: 'otro',
+        existenteDadoDeBaja: false,
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
     fixture.detectChanges();
 
-    expect(pagina.textContent).toContain('Ya hay un producto llamado Yerba mate');
-    [...pagina.querySelectorAll('button')]
-      .find((b) => b.textContent?.includes('Reponer ese producto'))!
-      .click();
-    expect(referencia.close).toHaveBeenCalledWith({ tipo: 'reponer', id: YERBA.id });
+    expect(pagina.textContent).toContain('Ya hay un producto llamado Mate.');
+    expect(pagina.textContent).not.toContain('Reponer ese producto');
   });
 
   it('si el usuario no es administrador, lo avisa', () => {
