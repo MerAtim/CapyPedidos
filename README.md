@@ -143,7 +143,7 @@ Los usuarios inician sesión en **Keycloak**, un servidor de identidad que emite
 | --- | --- |
 | Cualquiera, sin iniciar sesión | Ver el catálogo |
 | `CLIENTE` | Hacer pedidos, y ver y cancelar **solo los suyos** |
-| `ADMIN` | Además, crear productos y ver los pedidos de todos |
+| `ADMIN` | Además, crear productos, reponer su stock y ver los pedidos de todos |
 
 * **El gateway valida primero:** un request sin permiso se corta en la entrada y no llega a ningún servicio. El token sigue viaje en el encabezado `Authorization`.
 * **Cada servicio vuelve a validar** (defensa en profundidad): si alguien llega a pedidos o al catálogo sin pasar por el gateway, igual necesita un token válido.
@@ -159,7 +159,7 @@ La tienda está hecha con **Angular 22 y Angular Material**, la implementación 
 
 * **Catálogo y carrito:** el catálogo es público; para comprar hay que iniciar sesión. El carrito se guarda en el navegador, así que sobrevive al ir y volver del login de Keycloak.
 * **La saga, en vivo:** el pedido se crea pendiente y la reserva de stock pasa después, por Kafka. "Mis pedidos" vuelve a consultar mientras quede alguno pendiente, y se ve cómo pasa a confirmado, o a rechazado con el motivo, sin recargar la página.
-* **Lo que muestra depende del rol:** un administrador ve los pedidos de todos y puede dar de alta productos.
+* **Lo que muestra depende del rol:** un administrador ve los pedidos de todos, da de alta productos y repone stock desde cada tarjeta. Si el alta repite el nombre de un producto, la tienda ofrece reponer ese producto. Con pocas unidades, la tarjeta avisa cuántas quedan.
 * **Modo oscuro:** claro, oscuro o el del sistema, desde un botón de la barra. Material 3 trae los dos juegos de colores, así que cambiar de modo es cambiar el `color-scheme` de la página.
 * **Cuenta propia en un paso:** el login permite registrarse o entrar con GitHub, Google o Microsoft (ver [cómo prenderlos](#crear-una-cuenta-o-entrar-con-github-google-o-microsoft)).
 * **El login también es Material:** Keycloak usa un tema propio ([`keycloak/temas/capypedidos`](keycloak/temas/capypedidos)) con los mismos colores, tipografía y formas que la tienda, y respeta el modo elegido: la tienda lo guarda en una cookie de `localhost`, que también le llega a Keycloak en el puerto 8180.
@@ -247,6 +247,11 @@ CLARA=$(token clara)
 curl -i -X POST http://localhost:8080/api/productos \
   -H "Authorization: Bearer $ADMIN" -H "Content-Type: application/json" \
   -d '{"nombre": "Yerba mate", "descripcion": "1 kg", "precio": 4500.50, "stock": 12}'
+
+# Reponer stock: suma unidades a un producto que ya existe. Crear otro con el mismo nombre
+# responde 409, sin distinguir mayúsculas, acentos ni espacios de más, con el id del existente.
+curl -X POST http://localhost:8080/api/productos/<id-del-producto>/reposiciones \
+  -H "Authorization: Bearer $ADMIN" -H "Content-Type: application/json" -d '{"cantidad": 20}'
 
 # Ver el catálogo no requiere token
 curl http://localhost:8080/api/productos
